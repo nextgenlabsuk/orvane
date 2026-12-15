@@ -65,7 +65,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
 
   // the Money page shows the dot on a shared bill
   await page.evaluate(() => { window.location.hash = '#/money'; });
-  await page.waitForSelector('[data-action="mn-tab"][data-tab="bills"]', { timeout: 30000 }); await page.click('[data-action="mn-tab"][data-tab="bills"]');
+  await page.waitForSelector('[data-action="mn-tab"][data-tab="expenses"]', { timeout: 30000 }); await page.click('[data-action="mn-tab"][data-tab="expenses"]').then(() => page.click('[data-action="mn-tab"][data-tab="bills"]'));
   await page.waitForSelector('.mn-row', { timeout: 20000 });
   ok('Money: the shared bill has its dot', (await page.$$eval('.mn-row .shared-dot', (e) => e.map((x) => x.ariaLabel))).join() === 'Shared with Ben');
 

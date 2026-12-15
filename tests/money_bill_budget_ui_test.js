@@ -42,7 +42,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   // Budget: paid Go Skippy counts under Transport, not Bills
   await page.evaluate(() => { DAYMATE.Account.set({ user: { id: 'u1', email: 'a@b.c' }, entitlement: { plan: 'premium', status: 'active', currentPeriodEnd: null, source: 'lifetime', willRenew: false } }); });
   await page.evaluate(() => { DAYMATE.Store.update('reminders', window.__car, { done: true }); window.location.hash = '#/money'; }); await page.waitForTimeout(500);
-  await page.click('[data-action="mn-tab"][data-tab="budget"]'); await page.waitForTimeout(400);
+  await page.click('[data-action="mn-tab"][data-tab="expenses"]').then(() => page.click('[data-action="mn-tab"][data-tab="budget"]')); await page.waitForTimeout(400);
   const spent = await page.evaluate(() => ({ t: document.querySelector('.mn-cat[data-cat="transport"]').textContent, b: document.querySelector('.mn-cat[data-cat="bills"]').textContent }));
   ok('paid bill counts under Transport', /£51\.01/.test(spent.t) && !/£51\.01/.test(spent.b), JSON.stringify(spent));
 
@@ -57,7 +57,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   const nf = await page.evaluate(() => { const S = DAYMATE.Store.state; const b = S.reminders.find((r) => r.title === 'Netflix'); return S.household.find((h) => h.kind === 'amount' && h.title === b.id); });
   ok('quick add saves Fun with the amount', nf && nf.bc === 'fun' && nf.pence === 1099, JSON.stringify(nf));
   await page.evaluate(() => { const S = DAYMATE.Store.state; window.__nf = S.reminders.find((r) => r.title === 'Netflix').id; });
-  await page.click('[data-action="mn-tab"][data-tab="bills"]'); await page.waitForTimeout(300);
+  await page.click('[data-action="mn-tab"][data-tab="expenses"]').then(() => page.click('[data-action="mn-tab"][data-tab="bills"]')); await page.waitForTimeout(300);
   await page.click(`[data-id="${await page.evaluate(() => window.__nf)}"] [data-action="mn-amount"]`); await page.waitForSelector('#m-money.is-open');
   ok('amount sheet shows the category', (await page.inputValue('#mnBc')) === 'fun');
   await page.selectOption('#mnBc', 'kids'); await page.click('#mnForm button[type=submit]'); await page.waitForTimeout(300);

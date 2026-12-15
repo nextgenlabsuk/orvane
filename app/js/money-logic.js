@@ -190,6 +190,40 @@ export function budgetSummary(items, reminders, amounts, ym, payDay = 1, today =
   return { rows, totalLimit, totalSpent, totalDue, left: totalLimit - totalSpent, free: totalLimit - totalSpent - totalDue, daysLeft, toCome };
 }
 
+/* ---------------- 0.66.0: Expenses › Categories / Transactions (built on budgetSummary, no new sums) ---------------- */
+/** "42%", "8.1%", "<0.1%" or "0%": one decimal under 10% so small slices still read. */
+export function pctLabel(pence, total) {
+  if (!total || !pence) return '0%';
+  const p = (pence / total) * 100;
+  return p < 0.1 ? '<0.1%' : p < 10 ? `${p.toFixed(1)}%` : `${Math.round(p)}%`;
+}
+/** Categories by what was spent (paid bills + logged spending), biggest first; nothing-spent ones keep their usual order underneath.
+ *  share = 0..1 of the month's total, so the doughnut and the list always add up to b.totalSpent. */
+export function spendBreakdown(b) {
+  const total = b.totalSpent, order = BUDGET_CATS.map(([k]) => k);
+  const rows = b.rows.map((r) => ({ ...r, share: total > 0 ? r.spent / total : 0, pctText: pctLabel(r.spent, total) }));
+  rows.sort((x, y) => (y.spent - x.spent) || (order.indexOf(x.cat) - order.indexOf(y.cat)));
+  return { total, rows, used: rows.filter((r) => r.spent > 0).length };
+}
+/** Spending against last month: { prev, diff } (diff < 0 = spent less), or null when last month had nothing to compare with.
+ *  Last month only counts if spending was logged in it: a month with just a bill or two carried back would make any comparison wrong. */
+export function spendCompare(now, prev) {
+  if (!prev || !(prev.totalSpent > 0) || !prev.rows.some((r) => r.items.some((i) => i.type === 'spend'))) return null;
+  return { prev: prev.totalSpent, diff: now.totalSpent - prev.totalSpent };
+}
+/** Everything that went out in the month, newest first: logged spending and bills paid, each with its category.
+ *  cat narrows it to one category; due bills come back separately (still to pay, oldest first). */
+export function monthTransactions(b, cat = '') {
+  const out = [], due = [];
+  for (const r of b.rows) {
+    if (cat && r.cat !== cat) continue;
+    for (const i of r.items) (i.type === 'due' ? due : out).push({ ...i, cat: r.cat, label: r.label });
+  }
+  out.sort((x, y) => y.date.localeCompare(x.date) || String(x.title).localeCompare(String(y.title)));
+  due.sort((x, y) => x.date.localeCompare(y.date) || String(x.title).localeCompare(String(y.title)));
+  return { items: out, due, total: out.reduce((n, i) => n + i.pence, 0), logged: out.filter((i) => i.type === 'spend').length, bills: out.filter((i) => i.type === 'paid').length };
+}
+
 /* ---------------- Income (free): pay days, and the month at a glance ---------------- */
 export const INCOME_FREQS = [['monthly', 'Every month'], ['fourweekly', 'Every 4 weeks'], ['fortnightly', 'Every 2 weeks'], ['weekly', 'Every week'], ['once', 'Just once']];
 export const freqLabel = (f) => (INCOME_FREQS.find(([k]) => k === f) || INCOME_FREQS[0])[1];

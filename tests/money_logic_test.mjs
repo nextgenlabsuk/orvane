@@ -353,4 +353,34 @@ ok('freqLabel', freqLabel('fortnightly') === 'Every 2 weeks' && freqLabel('x') =
   ok('free plan: left after bills, no spare', free.left === 278760 - 123514 && !('spare' in free) && free.spending === 0, JSON.stringify(free));
   ok('only numbers and two dates', Object.keys(f).sort().join() === 'bills,budget,from,in,left,spare,spending,to,toCome' && f.budget === 170000);
 }
+
+// 0.66.0: Expenses › Categories / Transactions
+{
+  const M = await import('../app/js/money-logic.js');
+  ok('pctLabel: whole numbers from 10%, one decimal below, tiny and zero', M.pctLabel(4200, 10000) === '42%' && M.pctLabel(810, 10000) === '8.1%' && M.pctLabel(1, 100000) === '<0.1%' && M.pctLabel(0, 100) === '0%' && M.pctLabel(5, 0) === '0%');
+  const d = (n) => `2026-12-${String(n).padStart(2, '0')}`;
+  const items = [
+    { id: 's1', kind: 'spend', title: 'Aldi', pence: 8640, cat: 'food', date: d(2) }, { id: 's2', kind: 'spend', title: 'Fuel', pence: 4500, cat: 'transport', date: d(4) },
+    { id: 's3', kind: 'spend', title: 'Odd', pence: 300, cat: 'nope', date: d(5) }, { id: 's4', kind: 'spend', title: 'Old', pence: 999, cat: 'food', date: '2026-11-20' },
+    { id: 'b1', kind: 'budget', title: 'food', pence: 10000 },
+    { id: 'a1', kind: 'amount', title: 'r1', pence: 47500, bc: 'home' }, { id: 'a2', kind: 'amount', title: 'r2', pence: 3800, bc: 'bills' },
+  ];
+  const rem = [{ id: 'r1', kind: 'bill', title: 'Rent', date: d(1), done: true, repeat: '' }, { id: 'r2', kind: 'bill', title: 'Water', date: d(22), done: false, repeat: '' }];
+  const b = M.budgetSummary(items, rem, M.amountMap(items), '2026-12', 1, d(10));
+  const br = M.spendBreakdown(b);
+  ok('breakdown: biggest first, nothing-spent ones after in their usual order', br.rows.map((r) => r.cat).join() === 'home,food,transport,other,bills,kids,fun,health', br.rows.map((r) => r.cat).join());
+  ok('breakdown: categories add up to the total spent (unknown category counts as Other)', br.total === 47500 + 8640 + 4500 + 300 && br.rows.reduce((n, r) => n + r.spent, 0) === br.total && br.used === 4);
+  ok('breakdown: shares add up to 1', Math.abs(br.rows.reduce((n, r) => n + r.share, 0) - 1) < 1e-9);
+  ok('breakdown: a bill still due is not spent', br.rows.find((r) => r.cat === 'bills').spent === 0 && br.rows.find((r) => r.cat === 'bills').due === 3800);
+  const t = M.monthTransactions(b);
+  ok('transactions: spending and paid bills, newest first; old months left out', t.items.map((i) => i.title).join() === 'Odd,Fuel,Aldi,Rent' && t.total === br.total && t.logged === 3 && t.bills === 1, t.items.map((i) => i.title).join());
+  ok('transactions: due bills kept apart', t.due.length === 1 && t.due[0].title === 'Water' && t.due[0].cat === 'bills');
+  const tf = M.monthTransactions(b, 'food');
+  ok('transactions: one category', tf.items.length === 1 && tf.items[0].title === 'Aldi' && tf.items[0].label === 'Food & drink' && tf.total === 8640);
+  const prev = M.budgetSummary(items, rem, M.amountMap(items), '2026-11', 1, d(10));
+  ok('compare: last month with logged spending', eq(M.spendCompare(b, prev), { prev: 999, diff: br.total - 999 }));
+  const prevBillsOnly = M.budgetSummary(items.filter((i) => i.id !== 's4'), [{ id: 'r1', kind: 'bill', title: 'Rent', date: '2026-11-01', done: true, repeat: '' }], M.amountMap(items), '2026-11', 1, d(10));
+  ok('compare: none when last month only has bills (nothing logged)', prevBillsOnly.totalSpent > 0 && M.spendCompare(b, prevBillsOnly) === null);
+  ok('compare: none when last month is empty', M.spendCompare(b, M.budgetSummary([], [], new Map(), '2026-10', 1, d(10))) === null);
+}
 console.log(`\n${pass}/${pass + fail} passed`); process.exit(fail ? 1 : 0);

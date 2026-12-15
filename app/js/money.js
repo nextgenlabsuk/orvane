@@ -3,7 +3,7 @@
    Bills are reminders of kind "bill"; each can have an optional amount, kept as a small
    household_info record (see money-logic.js). Local-first and private to the signed-in person.
    ========================================================================== */
-import { cleanBillCat, directDebitsDue, safeToSpend, moneyTimeline, inheritAmounts, BUDGET_CATS, INCOME_FREQS, MAX_SPEND_RECORDS, freqLabel, incomeInRange, monthOverview, nextPay, amountMap, billGroups, budgetMap, budgetSummary, catLabel, cleanPayDay, payCfg, isPayMonth, okDates, billsInRange, dueLabel, formatPence, monthSummary, ordinal, parseAmount, penceToInput, periodFor, periodKeyFor, periodLabel, shiftMonth, spendInRange, suggestedPayDay } from './money-logic.js';
+import { pctLabel, spendBreakdown, spendCompare, monthTransactions, cleanBillCat, directDebitsDue, safeToSpend, moneyTimeline, inheritAmounts, BUDGET_CATS, INCOME_FREQS, MAX_SPEND_RECORDS, freqLabel, incomeInRange, monthOverview, nextPay, amountMap, billGroups, budgetMap, budgetSummary, catLabel, cleanPayDay, payCfg, isPayMonth, okDates, billsInRange, dueLabel, formatPence, monthSummary, ordinal, parseAmount, penceToInput, periodFor, periodKeyFor, periodLabel, shiftMonth, spendInRange, suggestedPayDay } from './money-logic.js';
 import { readP, writeP } from './look.js';
 import { getPref, setPref } from './prefs.js';
 
@@ -20,6 +20,8 @@ export function initMoney(DM) {
   const pay = () => { const P = readP(DM); return payCfg({ day: P.payDay, end: P.payEnd, dates: P.payDates }); };
   const payKey = () => JSON.stringify(pay());
   let tab = 'overview', month = periodKeyFor(todayStr(), pay()), spendId = '', budgetCat = '', incomeId = '', shownPayDay = payKey();
+  let txCat = '', sliceCat = '';                          // 0.66.0: Transactions narrowed to one category; the doughnut slice picked
+  const EXP = ['budget', 'tx', 'bills'];                  // the three Expenses views (budget = Categories)
   const range = () => periodFor(month, pay());
   /** Short name for the money month on screen: "December" or "14 Dec – 13 Jan". */
   const pName = () => (!isPayMonth(pay()) ? periodLabel(month, 1).split(' ')[0] : periodLabel(month, pay()));
@@ -93,8 +95,15 @@ export function initMoney(DM) {
       <p class="fine mn-note">Amounts are optional and stay private to your account. Hivora never connects to your bank.</p>`;
   }
 
-  const tabs = () => `<div class="mn-tabs" role="tablist" aria-label="Money sections">${[['overview', 'Overview'], ['income', 'Income'], ['bills', 'Bills'], ['budget', 'Budget']].map(([k, l]) =>
-      `<button type="button" role="tab" class="mn-tab${tab === k ? ' is-on' : ''}" aria-selected="${tab === k}" data-action="mn-tab" data-tab="${k}">${l}${k === 'budget' ? ' <span class="mn-pro" aria-label="Premium">★</span>' : ''}</button>`).join('')}</div>`;
+  /* 0.66.0: Overview · Expenses · Income. Expenses holds Categories ★ · Transactions ★ · Bills (the pages underneath keep
+     their old ids, budget and bills, so saved page layouts and links still work). */
+  const tabs = () => `<div class="mn-tabs mn-tabs--3" role="tablist" aria-label="Money sections">${[['overview', 'Overview'], ['expenses', 'Expenses'], ['income', 'Income']].map(([k, l]) => {
+      const on = k === 'expenses' ? EXP.includes(tab) : tab === k;
+      return `<button type="button" role="tab" class="mn-tab${on ? ' is-on' : ''}" aria-selected="${on}" data-action="mn-tab" data-tab="${k}">${l}</button>`; }).join('')}</div>
+    ${EXP.includes(tab) ? `<div class="mn-sub" role="tablist" aria-label="Expenses">${[['budget', 'Categories'], ['tx', 'Transactions'], ['bills', 'Bills']].map(([k, l]) =>
+      `<button type="button" role="tab" class="mn-sub__btn${tab === k ? ' is-on' : ''}" aria-selected="${tab === k}" data-action="mn-tab" data-tab="${k}">${l}${k !== 'bills' ? ' <span class="mn-pro" aria-label="Premium">★</span>' : ''}</button>`).join('')}</div>` : ''}`;
+  /** The view Expenses opens on: the last one used, else Categories with Premium and Bills without. */
+  const expDefault = () => { const v = getPref('mnExpView'); return EXP.includes(v) ? v : Entitlements.has('budgeting') ? 'budget' : 'bills'; };
   const monthNav = () => `<div class="mn-month"><button type="button" class="icon-btn" data-action="mn-month" data-n="-1" aria-label="Previous month"><svg class="icon" style="transform:scaleX(-1)"><use href="#i-chevron"/></svg></button>
         <span class="mn-month__mid"><strong>${esc(periodLabel(month, pay()))}</strong><button type="button" class="mn-month__dates" data-action="mn-dates">${periodFor(month, pay()).own ? 'Your own dates · ' : ''}Change dates</button></span>
         <button type="button" class="icon-btn" data-action="mn-month" data-n="1" aria-label="Next month"><svg class="icon"><use href="#i-chevron"/></svg></button></div>`;
@@ -202,12 +211,12 @@ export function initMoney(DM) {
       <div class="card mn-ov"><ul class="mn-ov__list">
         ${line('Money in', `+${formatPence(o.incomeTotal)}`, 'mn-in', `${o.incomeCount} ${o.incomeCount === 1 ? 'payment' : 'payments'} expected`)}
         ${line('Bills', `-${formatPence(o.bills)}`, 'mn-out', `${o.billCount} ${o.billCount === 1 ? 'bill' : 'bills'}${o.billsMissing ? `, ${o.billsMissing} without an amount` : ''}`)}
-        ${premium ? line('Spending', `-${formatPence(o.spending)}`, 'mn-out', 'What you logged in Budget') : ''}
+        ${premium ? line('Spending', `-${formatPence(o.spending)}`, 'mn-out', 'What you logged in Expenses') : ''}
         <li class="mn-ov__row mn-ov__total"><span>Left<small>${premium ? 'Before the rest of your budget' : 'After bills'}</small></span><strong>${o.left < 0 && premium || o.leftAfterBills < 0 && !premium ? '-' : ''}${esc(formatPence(Math.abs(premium ? o.left : o.leftAfterBills)))}</strong></li>
       </ul></div>
       ${premium ? '' : `<div class="card mn-lock mn-lock--slim"><p>Log your day-to-day spending too and Hivora subtracts it, so you see what is really left.</p><button type="button" class="btn btn--gold" data-action="open-premium" data-feature="budgeting">${icon('sparkles')} See Premium</button></div>`}
       <div class="mn-actions mn-actions--two"><button type="button" class="btn btn--primary" data-action="mn-add" data-dir="out">${icon('plus')} Add a bill</button><button type="button" class="btn" data-action="mn-add" data-dir="in">${icon('plus')} Add pay</button></div>
-      ${o.billsMissing ? `<p class="fine mn-note">Bills without an amount are left out, so the total is a little low. Add amounts on the Bills tab.</p>` : ''}
+      ${o.billsMissing ? `<p class="fine mn-note">Bills without an amount are left out, so the total is a little low. Add amounts in Expenses › Bills.</p>` : ''}
       ${pdRow}
       <button type="button" class="mn-pdrow mn-helprow" data-action="mn-help">${icon('sparkles')}<span><b>How Money works</b>: adding pay and bills so the dates line up</span><em>Read</em></button>
       <p class="fine mn-note">Hivora never connects to your bank. You enter pay and bills yourself.</p>`;
@@ -241,45 +250,89 @@ export function initMoney(DM) {
       <p class="fine mn-note">A monthly pay on the 31st lands on the last day of shorter months.</p>`;
   }
 
-  function budgetHtml() {
-    if (!Entitlements.has('budgeting')) {
-      return `<div class="card mn-lock"><div class="empty__art">${icon('chart')}</div><h3>Budget with Premium</h3>
-        <p>Set a monthly budget for food, bills, fun and more. Log what you spend in two taps and see how much is left, month by month.</p>
+  const lockHtml = () => `<div class="card mn-lock"><div class="empty__art">${icon('chart')}</div><h3>See where your money goes</h3>
+        <p>Premium adds a spending chart, a breakdown by category and every transaction in one list. Set a monthly budget for food, bills, fun and more, and log what you spend in two taps.</p>
         <button type="button" class="btn btn--gold" data-action="open-premium" data-feature="budgeting">${icon('sparkles')} See Premium</button>
         <p class="fine">Your bills stay free. Everything you enter is private to your account.</p></div>`;
-    }
+  const budgetData = (ym = month) => {
     const items = Store.state.household, amounts = inheritAmounts(Store.state.reminders, amountMap(items));
-    const b = budgetSummary(items, Store.state.reminders.filter((r) => r.kind === 'bill'), amounts, month, pay(), todayStr());
-    const r = range(), entries = spendInRange(items, r.from, r.to);
-    const noBudget = !b.totalLimit, P = (n) => esc(formatPence(Math.abs(n)));
-    /* 0.54.0: the line under each bar says what you can really spend: what's left after bills still due, and per day for the rest of the month. */
-    const leftLine = (r) => {
-      if (r.state === 'over') return `<b class="is-neg">${P(r.spent - r.limit)} over</b>`;
-      const main = r.due ? `${P(r.due)} still due · ${r.free < 0 ? `<b class="is-neg">${P(r.free)} short</b>` : `${P(r.free)} free`}` : `${P(r.free)} left`;
-      return `${main}${r.perDay ? ` · about ${esc(formatPence(r.perDay))} a day for ${r.daysLeft} ${r.daysLeft === 1 ? 'day' : 'days'}` : ''}`;
-    };
-    const itemRow = (i) => `<li class="mn-in mn-in--${i.type}"><span class="mn-in__t">${esc(i.title)}<small>${esc(niceDate(i.date))}${i.type === 'due' ? ' · due' : i.type === 'paid' ? ' · bill paid' : ''}</small></span><span class="mn-in__a">${esc(formatPence(i.pence))}</span></li>`;
-    const row = (r) => `<li class="mn-cat mn-cat--${r.state}" data-cat="${r.cat}"><button type="button" class="mn-cat__btn" data-action="mn-budget" aria-label="${esc(r.label)}: ${r.limit ? `${formatPence(r.spent)} spent${r.due ? `, ${formatPence(r.due)} still due` : ''} of ${formatPence(r.limit)}, tap to change` : `${formatPence(r.spent)} spent, tap to set a budget`}">
-        <span class="mn-cat__top"><b>${esc(r.label)}</b><span>${r.limit ? `${esc(formatPence(r.spent))} / ${esc(formatPence(r.limit))}` : r.spent ? `${esc(formatPence(r.spent))} · set budget` : 'Set budget'}</span></span>
-        ${r.limit ? `<span class="mn-bar" aria-hidden="true"><i style="width:${r.pct}%"></i>${r.duePct ? `<i class="mn-bar__due" style="width:${r.duePct}%"></i>` : ''}</span><span class="mn-cat__left">${leftLine(r)}</span>` : ''}
-      </button>${r.items.length ? `<details class="mn-cat__more"><summary>What’s in it (${r.items.length})</summary><ul>${r.items.map(itemRow).join('')}</ul></details>` : ''}</li>`;
+    return budgetSummary(items, Store.state.reminders.filter((r) => r.kind === 'bill'), amounts, ym, pay(), todayStr());
+  };
+  const CAT_ICON = { food: 'utensils', bills: 'receipt', transport: 'car', home: 'home', kids: 'kid', fun: 'ticket', health: 'heart', other: 'dots' };
+  const catIc = (cat) => `<span class="mn-ci" data-cat="${esc(cat)}">${icon(CAT_ICON[cat] || 'dots')}</span>`;
+  const P = (n) => esc(formatPence(Math.abs(n)));
+  /* 0.54.0: what you can really spend: what's left after bills still due, and per day for the rest of the month. */
+  const leftLine = (r) => {
+    if (!r.limit) return r.spent ? 'No budget set' : 'Nothing yet';
+    if (r.state === 'over') return `<b class="is-neg">${P(r.spent - r.limit)} over budget</b>`;
+    const main = r.due ? `${P(r.due)} still due · ${r.free < 0 ? `<b class="is-neg">${P(r.free)} short</b>` : `${P(r.free)} free`}` : `${P(r.free)} left of ${P(r.limit)}`;
+    return `${main}${r.perDay ? ` · about ${esc(formatPence(r.perDay))} a day for ${r.daysLeft} ${r.daysLeft === 1 ? 'day' : 'days'}` : ''}`;
+  };
+  const prevName = () => (!isPayMonth(pay()) ? periodLabel(shiftMonth(month, -1), 1).split(' ')[0] : 'last month');
+  /** The doughnut: one ring of slices (SVG circles with dashes), total or the picked category in the middle, legend underneath. */
+  function chartHtml(b, br) {
+    const R = 84, C = 2 * Math.PI * R, GAP = br.used > 1 ? 2.5 : 0;
+    const sel = br.rows.find((r) => r.cat === sliceCat && r.spent > 0);
+    let off = 0;
+    const slices = br.rows.filter((r) => r.spent > 0).map((r) => {
+      const len = r.share * C, d = `<circle class="mn-slice${sel ? (sel.cat === r.cat ? ' is-on' : ' is-dim') : ''}" data-cat="${r.cat}" data-action="mn-slice" cx="100" cy="100" r="${R}" stroke-dasharray="${Math.max(0.01, len - GAP).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"><title>${esc(r.label)}: ${esc(formatPence(r.spent))}, ${r.pctText}</title></circle>`;
+      off += len; return d;
+    }).join('');
+    const cmp = spendCompare(b, budgetData(shiftMonth(month, -1)));
+    const cmpText = !cmp ? '' : cmp.diff < 0 ? `${P(cmp.diff)} less than ${esc(prevName())}` : cmp.diff > 0 ? `${P(cmp.diff)} more than ${esc(prevName())}` : `Same as ${esc(prevName())}`;
+    const mid = !br.total ? `<small>Spent</small><b>£0.00</b><span>Nothing yet this month</span>`
+      : sel ? `<small>${esc(sel.label)}</small><b>${esc(formatPence(sel.spent))}</b><span>${sel.pctText} of spending</span>`
+      : `<small>Spent</small><b>${esc(formatPence(br.total))}</b>${cmpText ? `<span class="mn-donut__cmp mn-donut__cmp--${cmp.diff > 0 ? 'up' : 'down'}">${cmpText}</span>` : ''}`;
+    return `<section class="card mn-chart mn-sec--chart"><div class="mn-chart__head"><h2>Spending breakdown</h2><span class="fine">${br.total ? 'Tap a slice for the details' : ''}</span></div>
+      <div class="mn-donut" role="img" aria-label="${br.total ? esc(br.rows.filter((r) => r.spent).map((r) => `${r.label} ${formatPence(r.spent)}, ${r.pctText}`).join('; ')) : 'No spending yet this month'}">
+        <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="mn-donut__track" cx="100" cy="100" r="${R}"/>${slices}</svg>
+        <div class="mn-donut__mid" aria-live="polite">${mid}</div></div>
+      ${br.total ? `<div class="mn-legend">${br.rows.filter((r) => r.spent > 0).map((r) => `<button type="button" class="mn-legend__i${sel && sel.cat === r.cat ? ' is-on' : ''}" data-action="mn-slice" data-cat="${r.cat}" aria-pressed="${!!(sel && sel.cat === r.cat)}"><i data-cat="${r.cat}"></i><span>${esc(r.label)}</span><em>${r.pctText}</em></button>`).join('')}</div>`
+        : `<p class="fine mn-chart__empty">Log a shop or mark a bill paid and it shows here, split by category.</p>`}
+      ${sel ? `<button type="button" class="btn btn--sm mn-chart__open" data-action="mn-cat-open" data-cat="${sel.cat}">See ${esc(sel.label)} transactions</button>` : ''}
+    </section>`;
+  }
+  function budgetHtml() {
+    if (!Entitlements.has('budgeting')) return lockHtml();
+    const b = budgetData(), br = spendBreakdown(b), noBudget = !b.totalLimit;
+    const row = (r) => `<li class="mn-cat mn-cat--${r.state}${r.spent ? '' : ' is-zero'}" data-cat="${r.cat}"><button type="button" class="mn-cat__btn" data-action="mn-cat-open" aria-label="${esc(r.label)}: ${esc(formatPence(r.spent))} spent, ${r.pctText} of spending. Open its transactions">
+        ${catIc(r.cat)}<span class="mn-cat__mid"><b>${esc(r.label)}</b><span class="mn-cat__left">${leftLine(r)}</span></span>
+        <span class="mn-cat__amt"><b>${esc(formatPence(r.spent))}</b><small>${r.pctText}</small></span>
+        ${r.limit ? `<span class="mn-bar" aria-hidden="true"><i style="width:${r.pct}%"></i>${r.duePct ? `<i class="mn-bar__due" style="width:${r.duePct}%"></i>` : ''}</span>` : ''}
+      </button></li>`;
     return `${monthNav()}
       <div class="card mn-sum"><div class="mn-sum__grid${noBudget ? '' : ' mn-sum__grid--3'}">
-        <div><small>Spent</small><strong>${esc(formatPence(b.totalSpent))}</strong></div>
+        <div><small>Spent</small><strong class="mn-gold">${esc(formatPence(b.totalSpent))}</strong></div>
         ${noBudget ? '' : `<div><small>Still due</small><strong>${esc(formatPence(b.totalDue))}</strong></div>`}
-        <div><small>${noBudget ? 'Budget' : b.free >= 0 ? 'Left to spend' : 'Over budget'}</small><strong>${noBudget ? 'Not set' : P(b.free)}</strong></div></div>
-        <p class="fine">${noBudget ? 'Tap a category below to set a monthly budget.' : `Budget ${esc(formatPence(b.totalLimit))}. Left to spend is after the bills still due this month. Bills count under the budget category you gave them, and the lighter part of each bar is still to pay.`}</p></div>
+        <div><small>${noBudget ? 'Budget' : b.free >= 0 ? 'Left to spend' : 'Over budget'}</small><strong${!noBudget && b.free < 0 ? ' class="is-neg"' : ''}>${noBudget ? 'Not set' : P(b.free)}</strong></div></div>
+        <p class="fine">${noBudget ? 'Open a category below to set a monthly budget.' : `Budget ${esc(formatPence(b.totalLimit))}. Left to spend is after the bills still due this month.`}</p></div>
+      ${chartHtml(b, br)}
+      <section class="section mn-sec--cats"><div class="section__head"><h2>Spending by category</h2><span class="mn-count">${BUDGET_CATS.length} categories</span></div><ul class="mn-cats">${br.rows.map(row).join('')}</ul></section>
       <div class="mn-actions"><button type="button" class="btn btn--primary" data-action="mn-spend-new">${icon('plus')} Add spending</button></div>
-      <section class="section mn-sec--cats"><div class="section__head"><h2>Categories</h2></div><ul class="hh-list">${b.rows.map(row).join('')}</ul></section>
-      <section class="section mn-sec--spend"><div class="section__head"><h2>Spending${entries.length ? `<span class="hh-count">${entries.length}</span>` : ''}</h2></div>
-        ${entries.length ? `<ul class="hh-list">${entries.map((e) => `<li class="mn-row" data-id="${esc(e.id)}"><button type="button" class="mn-row__main" data-action="mn-spend-edit" aria-label="Edit ${esc(e.title)}"><span class="mn-row__title">${esc(e.title)}</span><span class="mn-row__meta">${esc(catLabel(e.cat))} · ${esc(niceDate(e.date))}</span></button><span class="mn-amt mn-amt--static">${esc(formatPence(e.pence))}</span></li>`).join('')}</ul>` : '<div class="card hh-empty"><p>Nothing logged for this month yet.</p></div>'}
+      <p class="fine mn-note">Bills count under the budget category you gave them. Hivora never connects to your bank: you log spending yourself.</p>`;
+  }
+  /** Transactions: logged spending and paid bills, by day. Narrowed to one category from Categories (with its budget). */
+  function txHtml() {
+    if (!Entitlements.has('budgeting')) return lockHtml();
+    const b = budgetData(), t = monthTransactions(b, txCat), r = txCat && b.rows.find((x) => x.cat === txCat);
+    const row = (i) => i.type === 'spend'
+      ? `<li class="mn-tx" data-id="${esc(i.id)}"><button type="button" class="mn-tx__btn" data-action="mn-spend-edit" aria-label="Edit ${esc(i.title)}">${catIc(i.cat)}<span class="mn-tx__mid"><b>${esc(i.title)}</b><small>${esc(i.label)}</small></span><span class="mn-tx__amt">−${esc(formatPence(i.pence))}</span></button></li>`
+      : `<li class="mn-tx mn-tx--${i.type}" data-id="${esc(i.id)}"><button type="button" class="mn-tx__btn" data-action="mn-tx-bill" aria-label="Open the bill ${esc(i.title)}">${catIc(i.cat)}<span class="mn-tx__mid"><b>${esc(i.title)} <span class="mn-tag">Bill</span></b><small>${esc(i.label)}${i.type === 'due' ? ` · due ${esc(shortD(i.date))}` : ''}</small></span><span class="mn-tx__amt">${i.type === 'due' ? '' : '−'}${esc(formatPence(i.pence))}</span></button></li>`;
+    const days = []; for (const i of t.items) { const last = days[days.length - 1]; if (last && last.date === i.date) last.items.push(i); else days.push({ date: i.date, items: [i] }); }
+    const head = r ? `<div class="card mn-txcat">${catIc(r.cat)}<div class="mn-txcat__mid"><b>${esc(r.label)}</b><span>${esc(formatPence(r.spent))} spent${r.limit ? ` of ${esc(formatPence(r.limit))}` : ''} · ${pctLabel(r.spent, b.totalSpent)} of spending</span><small>${leftLine(r)}</small></div>
+        <div class="mn-txcat__btns"><button type="button" class="btn btn--sm" data-action="mn-budget" data-cat="${r.cat}">${r.limit ? 'Edit budget' : 'Set budget'}</button><button type="button" class="link-btn" data-action="mn-cat-open" data-cat="">All categories</button></div></div>`
+      : `<div class="card mn-sum"><div class="mn-sum__grid mn-sum__grid--3"><div><small>Spent</small><strong class="mn-gold">${esc(formatPence(t.total))}</strong></div><div><small>Logged</small><strong>${t.logged}</strong></div><div><small>Bills paid</small><strong>${t.bills}</strong></div></div></div>`;
+    return `${monthNav()}${head}
+      <div class="mn-actions"><button type="button" class="btn btn--primary" data-action="mn-spend-new">${icon('plus')} Add spending</button></div>
+      <section class="section mn-sec--spend"><div class="section__head"><h2>${r ? 'Transactions' : 'All transactions'}${t.items.length ? `<span class="hh-count">${t.items.length}</span>` : ''}</h2></div>
+        ${days.length ? days.map((d) => `<h3 class="mn-day">${esc(niceDate(d.date))}</h3><ul class="mn-txs">${d.items.map(row).join('')}</ul>`).join('') : `<div class="card hh-empty"><p>${r ? `Nothing in ${esc(r.label)} this month yet.` : 'Nothing spent this month yet. Log a shop, or mark a bill paid.'}</p></div>`}
       </section>
-      <p class="fine mn-note">Hivora never connects to your bank. You log spending yourself.</p>`;
+      ${t.due.length ? `<section class="section mn-sec--txdue"><div class="section__head"><h2>Still due<span class="hh-count">${t.due.length}</span></h2></div><ul class="mn-txs">${t.due.map(row).join('')}</ul></section>` : ''}`;
   }
 
   function render(host) {
     if (payKey() !== shownPayDay) { shownPayDay = payKey(); month = periodKeyFor(todayStr(), pay()); }
-    host.innerHTML = `${tabs()}<div class="mn-page" data-tab="${tab}">${tab === 'overview' ? overviewHtml() : tab === 'income' ? incomeHtml() : tab === 'bills' ? billsHtml() : budgetHtml()}</div>`;   // .mn-page: each tab's own rearrangeable layout (pagewidgets.js)
+    host.innerHTML = `${tabs()}<div class="mn-page" data-tab="${tab}">${tab === 'overview' ? overviewHtml() : tab === 'income' ? incomeHtml() : tab === 'bills' ? billsHtml() : tab === 'tx' ? txHtml() : budgetHtml()}</div>`;   // .mn-page: each tab's own rearrangeable layout (pagewidgets.js)
   }
   DM.registerRoute('money', { render });
 
@@ -495,7 +548,7 @@ export function initMoney(DM) {
       const bill = Store.add('reminders', { title, kind: 'bill', category: 'bills', repeat: qa.repeat.value, important: false, date: qa.date.value, time: '', note: '', location: '', organisation: '', building: '', phone: '', parking: '', done: false, ...(share ? { circleId: c.id } : {}) });
       if (bill && pence !== null) Store.add('household', { kind: 'amount', title: bill.id, text: '', pence, dd: qa.dd.checked, bc: cleanBillCat($('#mnAddBc').value) });
       Modal.close('m-mnadd');
-      UI.toast(pence === null ? `${title} added. Add its amount on the Bills tab` : `${title} added`);
+      UI.toast(pence === null ? `${title} added. Add its amount in Expenses › Bills` : `${title} added`);
       autoPay();
     });
   }
@@ -525,7 +578,17 @@ export function initMoney(DM) {
     'mn-dates-reset': () => { saveDates(datesFor, null); Modal.close('m-paydates'); UI.toast('Back to the usual dates'); },
     'mn-payday-use': (el) => { setPayDay(el.dataset.day); UI.toast(`Money month starts on the ${ordinal(payDay())}`); },
     'mn-payday-later': () => { setPref('payDayNudge', false); DM.views.renderAll(); },
-    'mn-tab': (el) => { tab = ['overview', 'income', 'bills', 'budget'].includes(el.dataset.tab) ? el.dataset.tab : 'overview'; DM.views.renderAll(); },
+    'mn-tab': (el) => {
+      const t = el.dataset.tab;
+      tab = t === 'expenses' ? expDefault() : ['overview', 'income', ...EXP].includes(t) ? t : 'overview';
+      if (EXP.includes(t)) { setPref('mnExpView', t); if (t !== 'tx') txCat = ''; }
+      DM.views.renderAll();
+    },
+    /* 0.66.0: tap a slice (or its legend entry) to show it in the middle; tap again to go back to the total */
+    'mn-slice': (el) => { sliceCat = sliceCat === el.dataset.cat ? '' : el.dataset.cat; DM.views.renderAll(); },
+    /* a category row (or "See … transactions") opens Transactions for that category; data-cat="" shows them all again */
+    'mn-cat-open': (el) => { const li = el.closest('[data-cat]'); txCat = li ? li.dataset.cat : ''; tab = 'tx'; DM.views.renderAll(); window.scrollTo(0, 0); },
+    'mn-tx-bill': (el) => { const li = el.closest('[data-id]'); if (li && DM.views.openReminderSheet) DM.views.openReminderSheet(li.dataset.id); },
     'mn-income-new': () => openIncome(''),
     'mn-income-edit': (el) => { const li = el.closest('[data-id]'); if (li) openIncome(li.dataset.id); },
     'mn-income-delete': () => {
@@ -533,7 +596,7 @@ export function initMoney(DM) {
       const r = Store.remove('household', incomeId); Modal.close('m-income'); incomeId = '';
       if (r) UI.toast('Pay removed', { action: { label: 'Undo', fn: () => Store.restore('household', r.item, r.index) } });
     },
-    'mn-month': (el) => { month = shiftMonth(month, Number(el.dataset.n) || 0); DM.views.renderAll(); },
+    'mn-month': (el) => { month = shiftMonth(month, Number(el.dataset.n) || 0); sliceCat = ''; DM.views.renderAll(); },
     'mn-spend-new': () => openSpend(''),
     'mn-spend-edit': (el) => { const li = el.closest('[data-id]'); if (li) openSpend(li.dataset.id); },
     'mn-spend-delete': () => {

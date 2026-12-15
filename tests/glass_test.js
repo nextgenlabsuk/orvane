@@ -53,7 +53,7 @@ async function boot(browser, vp, theme, extra = {}) {
     await page.evaluate(() => { location.hash = '#/more'; }); await page.waitForTimeout(250);
     ok('More has a Money row', !!(await page.$('#view-more a[href="#/money"]')));
     await page.click('#view-more a[href="#/money"]'); await page.waitForTimeout(250);
-    ok('Money screen still renders its content', (await page.$$('#view-money .mn-tab')).length === 4 && !!(await page.$('#view-money .mn-hero')));
+    ok('Money screen still renders its content', (await page.$$('#view-money .mn-tab')).length === 3 && !!(await page.$('#view-money .mn-hero')));
     ok('Money lights up Money in the menu', await page.evaluate(() => document.querySelector('#orbMenu [data-orb="money"]').getAttribute('aria-current') === 'page'));
     await page.click('#orbBtn'); await page.waitForTimeout(500); await page.click('#orbMenu [data-orb="wellbeing"]'); await page.waitForTimeout(350);
     ok('Wellbeing opens as the real check-in screen (Stage 7)', /Wellbeing/.test(await page.textContent('#hdTitle')) && /How are you today/.test(await page.textContent('#view-wellbeing')) && !/Coming in a future update/.test(await page.textContent('#view-wellbeing')));

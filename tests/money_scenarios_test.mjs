@@ -34,7 +34,8 @@ const row = (b, cat) => b.rows.find((r) => r.cat === cat);
   ok('A: a Bills budget equal to the bills changes nothing (no double count)', y.sp.pence === 70000 && y.b.totalLimit === 130000 && row(y.b, 'bills').free === 0, J(y.sp));
   const z = all([...items, bud('bills', 80000)], rem);
   ok('A: a Bills budget above the bills reserves only the gap (£70)', z.sp.pence === 63000, z.sp.pence);
-  ok('A: kitchen display and Today card show the same spare', x.d.spare === 70000 && moneyFigure(items, rem, T, 1, true) === '£700.00 spare after budget', moneyFigure(items, rem, T, 1, true));
+  // 0.69.0 (spec change): the Today card leads with money you have (+ the projection); spare stays the same everywhere.
+  ok('A: kitchen display keeps the same spare; the Today card leads with what you have now', x.d.spare === 70000 && x.h.spare.pence === 70000 && moneyFigure(items, rem, T, 1, true) === `You have £2,000.00 now · ${M.formatPence(x.st.projected)} by ${x.st.by === 'month' ? 'month end' : 'payday'}`, moneyFigure(items, rem, T, 1, true));
 }
 /* ---------- B and C: within budget, over budget ---------- */
 {
@@ -65,7 +66,10 @@ const row = (b, cat) => b.rows.find((r) => r.cat === cat);
   ok('E: …but shown as still to come, not received', x.o.incomeIn === 150000 && x.o.incomeToCome === 50000 && x.o.incomeToComeCount === 1);
   ok('E: Safe to spend uses only pay that has come in', x.st.moneyIn === 150000 && x.st.safe === 150000);
   const after = all(items, [], { today: '2026-12-20' });
-  ok('E: on the day it lands it counts as in', after.o.incomeIn === 200000 && after.st.moneyIn === 200000);
+  // 0.69.0 (spec change): a date arriving isn't money arriving.
+  ok('E: on the day it’s due it is still expected, not in, until confirmed', after.o.incomeIn === 150000 && after.st.moneyIn === 150000 && after.st.expected === 50000 && after.st.have === 150000, J(after.st.expected));
+  const conf = all(items.map((i) => (i.id === 'bonus' ? { ...i, ...M.markGot(i, '2026-12-20', 50000, '2026-12-20') } : i)), [], { today: '2026-12-20' });
+  ok('E: once confirmed it counts as in', conf.o.incomeIn === 200000 && conf.st.moneyIn === 200000 && conf.st.expected === 0);
   const y = all([...items, bud('food', 10000)], []);
   ok('E: Spare after budget says how much of it is pay still to come', y.sp.payToCome === 50000);
 }
@@ -128,6 +132,76 @@ ok('G: refunds aren’t supported yet: a negative amount is refused, never count
     [bill('r', 'Rent', '2026-12-14', { done: true }), bill('n', 'Netflix', '2026-12-17')]);
   ok('audit M2: a bill inside a budget (Netflix in Fun) is not counted again in the plan', sample.sp.billsOutside === 69500 && sample.sp.planned === 217160 - 53000 - 69500, J(sample.sp));
 }
+/* ---------- 0.69.0: money you actually have vs money that's expected (Luke's brief, 15 Dec) ----------
+   Wages £1,500 on the 1st; Carer's allowance £86.45 every week (4, 11, 18, 25 Dec); rent £600 paid on the 3rd; energy £100
+   due on the 20th; £50 of shopping logged. Pay dated before 16 Dec counts as arrived (it was in Hivora before the check). */
+{
+  const T2 = '2026-12-17', CA = { id: 'ca', kind: 'income', title: 'Carer’s allowance', pence: 8645, freq: 'weekly', date: '2026-12-04', createdAt: '2026-11-20T10:00:00Z' };
+  const base = [pay('wage', 150000, '2026-12-01', { freq: 'monthly' }), CA, amt('rent', 60000), amt('edf', 10000, { dd: true }), spend('s', 'food', 5000, '2026-12-05')];
+  const rem = [bill('rent', 'Rent', '2026-12-03', { done: true }), bill('edf', 'Energy', '2026-12-20')];
+  const at = (items, today) => all(items, rem, { today });
+  const fc = (x, today) => M.moneyForecast(x.tl, x.st, today);
+  const withCa = (patch) => base.map((i) => (i.id === 'ca' ? { ...i, ...patch } : i));
+  const x = at(base, T2);
+  // 1. expected Carer's allowance doesn't increase actual money
+  ok('R1: expected Carer’s allowance isn’t in money you have (£1,672.90 in − £600 rent − £50 = £1,022.90)', x.st.moneyIn === 167290 && x.st.have === 102290, J({ in: x.st.moneyIn, have: x.st.have }));
+  ok('R1: …it is listed as expected instead (18 + 25 Dec, £172.90)', x.st.expected === 17290 && x.st.expectedList.map((p) => p.date).join() === '2026-12-18,2026-12-25' && x.st.expectedList.every((p) => p.state === 'expected'));
+  ok('R1: the headline is what you have, not what you have + expected', x.h.kind === 'have' && x.h.pence === 102290 && x.h.expected === 17290);
+  // 2 + 3 + 8. timeline: expected pay on its date, the projection moves on that date, bills come off on their dates
+  const f = fc(x, T2), r18 = f.rows.find((r) => r.type === 'in' && r.date === '2026-12-18'), r20 = f.rows.find((r) => r.type === 'out' && r.date === '2026-12-20'), r25 = f.rows.find((r) => r.type === 'in' && r.date === '2026-12-25');
+  ok('R2: expected pay appears in the timeline, marked expected', !!r18 && r18.state === 'expected' && r18.forecast && r25.state === 'expected');
+  ok('R3: the forecast starts from money you have and goes up by £86.45 on the 18th (£1,109.35)', f.start === 102290 && r18.balance === 102290 + 8645, J(r18 && r18.balance));
+  ok('R8: energy comes off on the 20th (£1,009.35), the 25th adds £86.45 (£1,095.80)', r20.balance === 102290 + 8645 - 10000 && r25.balance === r20.balance + 8645);
+  ok('R3: the forecast ends on Projected (= have + expected − bills still to pay)', f.end === x.st.projected && x.st.projected === 102290 + 17290 - 10000, J({ end: f.end, p: x.st.projected }));
+  ok('R3: rows that have happened fold into Earlier; nothing before today is a forecast', f.rows.filter((r) => r.past).every((r) => r.balance === null) && f.rows.filter((r) => !r.past && r.date < T2).length === 0);
+  // 4. confirming adds it exactly once
+  const got = withCa(M.markGot(CA, '2026-12-18', 8645, '2026-12-18')), y = at(got, '2026-12-18');
+  ok('R4: confirmed on the 18th: money you have goes up by £86.45', y.st.have === 102290 + 8645 && y.st.expected === 8645, J({ have: y.st.have, e: y.st.expected }));
+  const twice = withCa(M.markGot({ ...CA, ...M.markGot(CA, '2026-12-18', 8645) }, '2026-12-18', 8645));
+  ok('R4: confirming the same payment twice still counts it once', at(twice, '2026-12-18').st.have === y.st.have && Object.keys(twice.find((i) => i.id === 'ca').got).length === 1);
+  ok('R4: …and the forecast doesn’t add it again (same Projected as before confirming)', y.st.projected === x.st.projected && fc(y, '2026-12-18').end === x.st.projected);
+  // 5. late: date passed, not confirmed
+  const late = at(base, '2026-12-19');
+  ok('R5: a day late and not confirmed: not in money you have, shown as late', late.st.have === 102290 && late.st.lateCount === 1 && late.st.expectedList[0].state === 'late');
+  ok('R5: the late payment asks "Did it arrive?"', M.payToConfirm(base, '2026-12-19').map((p) => p.date).join() === '2026-12-18' && M.payToConfirm(base, '2026-12-18').map((p) => p.date).join() === '2026-12-18' && !M.payToConfirm(base, T2).length);
+  ok('R5: the forecast still expects it (late rows stay on the list)', fc(late, '2026-12-19').rows.some((r) => r.date === '2026-12-18' && r.state === 'late' && !r.past) && late.st.projected === x.st.projected);
+  // early, different amount, didn't come, undo
+  const early = at(withCa(M.markGot(CA, '2026-12-18', 8645, '2026-12-17')), T2);
+  ok('R4: arrived a day early: counts now', early.st.have === 102290 + 8645 && early.st.expected === 8645);
+  const less = at(withCa(M.markGot(CA, '2026-12-18', 8000, '2026-12-18')), '2026-12-18');
+  ok('R4: a different amount (£80): that amount counts, in money you have and the forecast', less.st.have === 102290 + 8000 && less.st.projected === x.st.projected - 645 && less.o.incomeTotal === x.o.incomeTotal - 645);
+  const miss = at(withCa(M.markGot(CA, '2026-12-18', 0)), '2026-12-19');
+  ok('R5: marked "didn’t come": out of expected and the forecast, never in money you have', miss.st.have === 102290 && miss.st.expected === 8645 && miss.st.projected === x.st.projected - 8645 && !M.payToConfirm(withCa(M.markGot(CA, '2026-12-18', 0)), '2026-12-19').length);
+  ok('R4: undo puts it back to expected', at(withCa(M.unmarkGot({ ...CA, ...M.markGot(CA, '2026-12-18', 8645) }, '2026-12-18')), '2026-12-18').st.have === 102290);
+  // 6 + 7. edit / delete the expected pay
+  // (the app saves an edit as { ...new fields, ...keepHistory(old pay, today, first day of this money month) })
+  const edited = at(withCa({ pence: 9000, ...M.keepHistory(CA, T2, '2026-12-01') }), T2);
+  ok('R6: editing the amount to £90 recalculates expected and the forecast (18 + 25 Dec: +£3.55 each)', edited.st.expected === 18000 && fc(edited, T2).rows.find((r) => r.date === '2026-12-18' && r.type === 'in').balance === edited.st.have + 9000, J({ e: edited.st.expected }));
+  ok('R6: …this month’s payments follow the edit (fixing a typo works), the forecast moves by +£14.20 in all', edited.st.moneyIn === x.st.moneyIn + 710 && edited.st.projected === x.st.projected + 1420);
+  const novEd = M.monthOverview(withCa({ pence: 9000, ...M.keepHistory(CA, T2, '2026-12-01') }), rem, x.a, '2026-11', true, 1, T2);
+  ok('R6: …but last month keeps the amounts that came in (a pay rise doesn’t rewrite history)', novEd.incomeTotal === 150000 + 8645 * 2 && M.monthOverview(withCa({ pence: 9000 }), rem, x.a, '2026-11', true, 1, T2).incomeTotal === 150000 + 9000 * 2);
+  const gone = at(base.filter((i) => i.id !== 'ca'), T2);
+  ok('R7: deleting the expected pay removes it from the forecast', gone.st.expected === 0 && gone.st.projected === gone.st.safe && !fc(gone, T2).rows.some((r) => r.type === 'in' && r.date > T2));
+  // 9. budgets don't treat expected pay as received
+  const bx = at([...base, bud('food', 30000)], T2);
+  ok('R9: with a budget: money you have and expected don’t change; Spare names the pay still to come', bx.st.have === x.st.have && bx.st.expected === x.st.expected && bx.sp.payToCome === 17290 && bx.o.incomeIn === 167290);
+  // 10. actual and projected never mixed
+  ok('R10: in + expected = the month’s pay; have, safe, projected all different and consistent', x.o.incomeIn + x.o.incomeToCome === x.o.incomeTotal && x.st.safe === x.st.have - x.st.billsDue && x.st.projected === x.st.safe + x.st.expected && x.d.left === x.st.have && x.d.projected === x.st.projected && x.d.in - x.d.bills - x.d.spending === x.d.left);
+  // 11. sync: the receipt round-trips through the cloud row once, and a pay listed twice counts once
+  const H = await import('../app/js/household-logic.js');
+  const rec = { ...CA, ...M.markGot(CA, '2026-12-18', 8000, '2026-12-19') }, back = H.normalise({ kind: 'income', title: rec.title, ...H.decode('income', H.encode(rec)) });
+  ok('R11: the receipt survives a save to the cloud and back (amount + day)', J(back.got) === J({ '2026-12-18': { p: 8000, d: '2026-12-19' } }) && back.pence === 8645 && back.date === '2026-12-04');
+  ok('R11: the same pay pulled twice is counted once', at([...got, got.find((i) => i.id === 'ca')], '2026-12-18').st.have === y.st.have);
+  let many = { ...CA }; for (let i = 0; i < 14; i++) { const d = M.incomeInRange([CA], '2026-12-04', '2027-04-30')[i].date; many = { ...many, ...M.markGot(many, d, 8645) }; }
+  const enc = H.encode(many), dec = H.decode('income', enc);
+  ok('R11: a long history stays under the 500-character limit and older receipts are kept as "settled"', enc.length <= 500 && Object.keys(dec.got).length <= H.MAX_GOT && !!dec.gotTo, enc.length);
+  ok('R11: …and the settled payments still count as in', M.payState({ ...CA, ...dec }, Object.keys(many.got).sort()[0], '2027-06-01').state === 'in');
+  // 12. history
+  const nov = M.monthOverview(base, rem, x.a, '2026-11', true, 1, T2);
+  ok('R12: last month (all before the check started) is all received, unchanged', nov.incomeIn === nov.incomeTotal && nov.incomeToCome === 0 && nov.incomeTotal === 150000 + 8645 * 2, J(nov));
+  ok('R12: pay added today for a date already past counts as in (it landed before it was added)', M.payState({ ...CA, date: '2027-01-08', createdAt: '2027-01-10T09:00:00Z' }, '2027-01-01', '2027-01-10').state === 'in');
+  ok('R12: a future date can’t be "in" without confirming, even before the cut-off', M.payState(CA, '2026-12-11', '2026-12-10').state === 'expected');
+}
 /* ---------- L: missing data ---------- */
 {
   const x = all([], []);
@@ -138,7 +212,8 @@ ok('G: refunds aren’t supported yet: a negative amount is refused, never count
   const past = M.budgetSummary([bud('food', 10000)], [], new Map(), '2026-11', 1, T);
   ok('L: a month that has ended has no daily allowance', row(past, 'food').perDay === 0 && past.daysLeft === 0);
   const neg = all([pay('w', 10000, '2026-12-01'), amt('r', 50000)], [bill('r', 'Rent', '2026-12-20')]);
-  ok('L: negative left stays negative (−£400)', neg.o.left === -40000 && neg.st.safe === -40000 && neg.d.left === -40000 && neg.h.pence === -40000);
+  // 0.69.0: you still have the £100 (rent isn't due till the 20th); the projection shows −£400.
+  ok('L: negative stays negative (−£400 projected, plan and safe), you still have £100 now', neg.o.left === -40000 && neg.st.safe === -40000 && neg.st.projected === -40000 && neg.d.projected === -40000 && neg.h.kind === 'have' && neg.h.pence === 10000 && neg.d.left === 10000);
   ok('L: bills without an amount are reported, not guessed', all([], [bill('x', 'Water', '2026-12-10')]).o.billsMissing === 1);
 }
 /* ---------- K: date boundaries ---------- */
@@ -188,15 +263,18 @@ ok('G: refunds aren’t supported yet: a negative amount is refused, never count
       'Money in = received + still to come': x.o.incomeIn + x.o.incomeToCome === x.o.incomeTotal,
       'Timeline end = Left after bills': x.tl.end === x.o.leftAfterBills,
       'Timeline after spending = Left': x.tl.endAfterSpending === (premium ? x.o.left : x.o.leftAfterBills),
-      'kitchen display = Overview': x.d.in === x.o.incomeTotal && x.d.bills === x.o.bills && x.d.left === (premium ? x.o.left : x.o.leftAfterBills),
+      // 0.69.0: the display shows what has actually happened (in − bills paid − spending = what you have)
+      'kitchen display = what you have now': x.st.hasPay ? x.d.in === x.st.moneyIn && x.d.bills === x.st.billsPaid && x.d.left === x.st.have && x.d.in - x.d.bills - x.d.spending === x.d.left && x.d.projected === x.st.projected : x.d.in === x.o.incomeIn,
+      'have = pay in − bills paid − spending; projected = safe + expected': x.st.have === x.st.moneyIn - x.st.billsPaid - x.st.spending && x.st.projected === x.st.safe + x.st.expected && x.st.safe === x.st.have - x.st.billsDue,
+      'expected pay is never in money you have': x.st.expectedList.every((p) => p.state === 'expected' || p.state === 'late'),
       'spare = Left − budget still to spend': !x.sp || x.sp.pence === x.o.left - x.b.toCome,
       'display spare = Overview spare': (x.sp ? x.sp.pence : undefined) === x.d.spare,
-      'headline matches its source': x.h.kind === 'spare' ? x.h.pence === x.sp.pence : x.h.kind === 'safe' ? x.h.pence === x.st.safe : true,
+      'headline matches its source': x.h.kind === 'have' ? x.h.pence === x.st.have && x.h.projected === x.st.projected : x.h.kind === 'spare' ? x.h.pence === x.sp.pence : x.h.kind === 'safe' ? x.h.pence === x.st.safe : true,
       'category free = limit − spent − due (uncapped)': x.b.rows.every((r) => r.free === r.limit - r.spent - r.due),
       'whole pence everywhere': [x.o.left, x.st.safe, x.st.perDay, x.b.toCome, x.tl.end].every(Number.isInteger),
     };
     for (const [k, v] of Object.entries(checks)) if (!v) { first = `household ${n} (${J(pd)}, ${today}, premium ${premium}): ${k}`; break; }
   }
-  ok('reconciliation: 13 cross-screen checks hold on 120 generated households', !first, first);
+  ok('reconciliation: 15 cross-screen checks hold on 120 generated households', !first, first);
 }
 console.log(`\n${pass}/${pass + fail} passed`); process.exit(fail ? 1 : 0);

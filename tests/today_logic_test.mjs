@@ -26,20 +26,23 @@ ok('…no pay yet: figure = left after bills', /left after bills|Short by/.test(
 s = { reminders: [bill('b1', 'Council tax', T), bill('b2', 'Energy', T), bill('b3', 'Phone', T, { done: true }), bill('b4', 'Rent', '2026-12-11')], household: [amt('b1', 12000), amt('b2', 8050), pay] };
 l = todayBrief(s, now, { payCfg: 1 });
 ok('two bills today (paid one and tomorrow’s left out): count + total, names in sub', line(l, 'money').text === '2 bills due today · £200.50' && /^Council tax, Energy · /.test(line(l, 'money').sub), J(line(l, 'money')));
-ok('…with pay: figure is the safe to spend wording', / safe to spend · .* a day$/.test(line(l, 'money').sub), line(l, 'money').sub);
+// 0.69.0 (spec change): the figure is the money you have now + the projection by payday (was "safe to spend")
+ok('…with pay: figure is what you have now and by payday', / · You have £2,000\.00 now · £1,799\.50 by payday$/.test(line(l, 'money').sub), line(l, 'money').sub);
 const fig = moneyFigure([pay], [], T, 1, false);
-ok('no bills today but pay set: money line is the figure alone', line(todayBrief({ household: [pay] }, now, { payCfg: 1 }), 'money').text === fig && line(todayBrief({ household: [pay] }, now, { payCfg: 1 }), 'money').sub === '' && /safe to spend/.test(fig), fig);
+ok('no bills today but pay set: money line is the figure alone', line(todayBrief({ household: [pay] }, now, { payCfg: 1 }), 'money').text === fig && line(todayBrief({ household: [pay] }, now, { payCfg: 1 }), 'money').sub === '' && /^You have .* now · .* by payday$/.test(fig), fig);
 ok('Money not set up: no money line', !line(todayBrief({ household: [{ id: 'n', kind: 'note', title: 'Wifi' }] }, now, { payCfg: 1 }), 'money'));
 // payday edge: pay day 10th = today, a pay month starting today
 const cfg = payCfg({ day: 10 });
 const payToday = { ...pay, date: '2026-12-10' };
 const st = moneyFigure([payToday, amt('r', 50000)], [bill('r', 'Rent', '2026-12-20')], T, cfg, false);
-ok('payday edge: pay landing today counts, rent before next payday comes off', /^£1,500\.00 safe to spend/.test(st), st);
+ok('payday edge: pay landing today counts, rent before next payday comes off the projection', st === 'You have £2,000.00 now · £1,500.00 by payday', st);
 const st2 = moneyFigure([{ ...pay, date: '2026-12-11' }, amt('r', 50000)], [bill('r', 'Rent', '2026-12-20')], T, cfg, false);
-ok('payday edge: the day before payday is the old month (rent not in it)', !/1,500/.test(st2), st2);
+// 0.69.0: tomorrow's pay is expected, so it isn't money you have now; it only shows in the projection
+ok('payday edge: pay due tomorrow isn’t counted as money you have', st2 === 'You have £0.00 now · £1,500.00 by payday', st2);
 // Premium with a budget → spare after budget
 const budget = { id: 'bu', kind: 'budget', title: 'food', pence: 30000 };
-ok('Premium with a budget: spare after budget', /spare after budget|short after budget/.test(moneyFigure([pay, budget], [], T, 1, true)), moneyFigure([pay, budget], [], T, 1, true));
+// 0.69.0 (Luke's choice): the Today card leads with money you have, also with a budget (Spare stays on Money)
+ok('Premium with a budget: still leads with what you have now', /^You have £2,000\.00 now/.test(moneyFigure([pay, budget], [], T, 1, true)), moneyFigure([pay, budget], [], T, 1, true));
 ok('Free ignores the budget', !/budget/.test(moneyFigure([pay, budget], [], T, 1, false)));
 
 /* calendar */

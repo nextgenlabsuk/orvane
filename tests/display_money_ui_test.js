@@ -57,8 +57,9 @@ async function routeDb(ctx) {
   ok('wrong PIN: says so with tries left, still no figures', /Wrong PIN\. 4 tries left/.test(await page.textContent('#kdSheet')) && !/£/.test(await page.textContent('#kdSheet')), await page.textContent('#kdSheet'));
   await page.keyboard.type('48'); await page.keyboard.press('Backspace'); await page.keyboard.type('821'); await page.waitForTimeout(300);
   const shown = (await page.textContent('#kdSheet')).replace(/\s+/g, ' ');
-  ok('right PIN (typed, with a delete): the five figures', /Money in ?\+£2,787\.60/.test(shown) && /Bills ?-£1,235\.14/.test(shown) && /Spending ?-£0\.00/.test(shown) && /£1,552\.46/.test(shown) && /Spare after budget.*£857\.60/.test(shown), shown);
-  ok('Spare is the big number, compared with the plan', /Spare after budget ?£857\.60/.test(shown) && /Right on your plan of £857\.60/.test(shown), shown);
+  // 0.69.0 (spec change): the display leads with what you have now (pay that arrived − bills paid − spending); Spare follows as the plan
+  ok('right PIN (typed, with a delete): the figures', /Pay that arrived ?\+£2,787\.60/.test(shown) && /Bills paid ?-£1,235\.14/.test(shown) && /Spending ?-£0\.00/.test(shown) && /You have now ?£1,552\.46/.test(shown) && /Spare after budget.*£857\.60/.test(shown), shown);
+  ok('You have now is the big number; Spare follows as the month’s plan, compared with the plan', /^Money .*?You have now ?£1,552\.46 ?Pay that arrived/.test(shown.trim()) && /Spare after budget · the month’s plan ?£857\.60/.test(shown) && /Right on your plan of £857\.60/.test(shown), shown);
   ok('no spending logged: says so', /No spending logged this month, so all £694\.86/.test(shown), shown);
   ok('shows the money month and when it was updated', /14 Dec – 13 Jan/.test(shown) && /Updated 5 min ago/.test(shown), shown);
   await page.click('[data-sheet-close]'); await page.waitForTimeout(200);

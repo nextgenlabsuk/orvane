@@ -462,3 +462,10 @@ html[data-kd-size="l"] .kd-meals--live .kd-meal.is-past:not(.is-focus) { display
 /* Goal line on coloured (e.g. pink) rows was below 4.5:1 contrast */
 .kd-lh__goal { color: var(--text); opacity: 0.78; }
 .kd-lh.is-done .kd-lh__goal { color: var(--text); opacity: 1; }   /* 0.68.0: gold on white was 2.4:1 */
+
+/* 0.69.0: Money on the display leads with what you have now; the plan follows */
+.kd-mn__exp { margin: 6px 0 0; font-size: 0.95rem; color: var(--muted); }
+.kd-mn__exp b { color: var(--text); font-variant-numeric: tabular-nums; }
+.kd-mn__plan-box { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.kd-mn__plan-h { margin: 0; font-size: 0.95rem; }
+.kd-mn__plan-h b { font-variant-numeric: tabular-nums; }

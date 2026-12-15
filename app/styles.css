@@ -2884,3 +2884,33 @@ button, .btn, .row, .qa, .nav__item { -webkit-tap-highlight-color: transparent; 
 .hh-tabs.has-more-l.has-more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
 .mn-sum__note { margin: 10px 0 0; }
 .sheet[tabindex="-1"]:focus { outline: none; }   /* focused by Modal.open so screen readers land in it; no ring needed */
+
+/* ---------- 0.69.0 — Money: what you have now vs expected pay (flat selectors) ---------- */
+.mn-have { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 8px; text-align: left; }
+.mn-have__tile { border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; background: rgba(var(--blue-rgb, 59, 108, 255), 0.06); min-width: 0; }
+.mn-have__tile small { display: block; font-size: 12px; color: var(--muted); }
+.mn-have__tile b { display: block; font-size: 19px; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.mn-have__tile span { display: block; font-size: 12px; color: var(--muted); line-height: 1.35; overflow-wrap: anywhere; }
+.mn-have__tile--exp b { color: var(--green-text, var(--low, #4fd6a0)); }
+.mn-have__tile--exp small { text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.mn-have__tile--proj { border-style: dashed; }
+.mn-have__tile--proj.is-neg b { color: var(--high, #ff6b86); }
+.mn-have__safe { margin: 4px 0 0; }
+.mn-how__sum { font-weight: 700; }
+.mn-ask { margin-top: 12px; padding: 14px 16px; border-left: 4px solid var(--hive-gold, #f5b400); }
+.mn-ask__q { margin: 0 0 10px; }
+.mn-ask__q b { display: block; font-size: 16px; }
+.mn-ask__q span { font-size: 13.5px; color: var(--muted); }
+.mn-ask__btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.mn-paytag { font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: 0.05em; }
+.mn-paytag--in { color: var(--green-text, var(--low, #4fd6a0)); }
+.mn-paytag--expected { color: var(--accent-text); }
+.mn-paytag--late { color: var(--gold-text, #b97f00); }
+.mn-paytag--missed { color: var(--muted); }
+.mn-tl__bal.is-forecast { font-style: italic; }
+.mn-tl__row.is-expected .mn-tl__amt, .mn-tl__row.is-late .mn-tl__amt { opacity: 0.78; }
+.mn-tl__row.is-late .mn-tl__meta { color: var(--gold-text, #b97f00); }
+.mn-tl__row.is-missed .mn-tl__amt { color: var(--muted); }
+.mn-pi__info { font-size: 16px; font-weight: 700; margin: 0 0 4px; }
+.mn-pi__more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+@media (max-width: 340px) { .mn-have { grid-template-columns: 1fr; } }

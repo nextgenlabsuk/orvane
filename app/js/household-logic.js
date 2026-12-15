@@ -31,6 +31,35 @@ export const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 86400000);
 
 const clean = (s, max) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max);
 
+/* 0.69.0: received pay. A pay record keeps which of its payments have come in: got = { 'YYYY-MM-DD' (the payment's
+   date): { p: pence that arrived (0 = didn't come), d: the day it arrived } }, and gotTo = every payment on or before this
+   date is settled (older receipts are folded into it so the record stays small). Stored on the pay row itself, so it
+   syncs and is shared with a partner along with the pay, and goes when the pay is deleted. */
+export const MAX_GOT = 10;
+export function cleanGot(got, gotTo) {
+  const out = {}, keys = got && typeof got === 'object' && !Array.isArray(got) ? Object.keys(got).filter(isDate).sort() : [];
+  for (const k of keys) {
+    const g = got[k]; const pp = g && typeof g === 'object' ? g.p : NaN;
+    if (!Number.isInteger(pp) || pp < 0 || pp > 99999999) continue;
+    out[k] = { p: pp, d: isDate(g.d) ? g.d : k };
+  }
+  let to = isDate(gotTo) ? gotTo : '';
+  const ks = Object.keys(out).sort();
+  while (ks.length > MAX_GOT) { const k = ks.shift(); const g = out[k]; delete out[k]; if (g.p > 0 && (!to || k > to)) to = k; }
+  return { got: out, gotTo: to };
+}
+const gotJson = (item) => {
+  const c = cleanGot(item.got, item.gotTo), r = {};
+  for (const k of Object.keys(c.got)) r[k] = c.got[k].d === k ? [c.got[k].p] : [c.got[k].p, c.got[k].d];
+  return { ...(Object.keys(r).length ? { r } : {}), ...(c.gotTo ? { c: c.gotTo } : {}) };
+};
+const gotFrom = (j) => {
+  const raw = {};
+  if (j && j.r && typeof j.r === 'object' && !Array.isArray(j.r)) for (const k of Object.keys(j.r)) { const v = j.r[k]; if (Array.isArray(v)) raw[k] = { p: v[0], d: v[1] }; }
+  const c = cleanGot(raw, j && j.c);
+  return { ...(Object.keys(c.got).length ? { got: c.got } : {}), ...(c.gotTo ? { gotTo: c.gotTo } : {}) };
+};
+
 /* ---- storage form ⇄ cloud row ---- */
 export function encode(item) {
   if (item.kind === 'note') return clean(item.text, LIMITS.value);
@@ -38,7 +67,17 @@ export function encode(item) {
     return JSON.stringify({ a: Number.isInteger(item.pence) ? item.pence : 0, ...(item.dd ? { dd: 1 } : {}), ...(item.bc && item.bc !== 'bills' && SPEND_CATS.includes(item.bc) ? { c: item.bc } : {}) });   // 0.53.0: c = budget category
   }
   if (item.kind === 'amount' || item.kind === 'budget') return JSON.stringify({ a: Number.isInteger(item.pence) ? item.pence : 0 });   // pence; amount: title = a bill's id, budget: title = the spending category
-  if (item.kind === 'income') return JSON.stringify({ a: Number.isInteger(item.pence) ? item.pence : 0, f: item.freq || 'monthly', d: item.date || '' });   // a pay: pence, how often, and one pay date to count from
+  if (item.kind === 'income') {   // a pay: pence, how often, one pay date to count from, and (0.69.0) which payments came in
+    const base = { a: Number.isInteger(item.pence) ? item.pence : 0, f: item.freq || 'monthly', d: item.date || '' };
+    let g = gotJson(item), s = JSON.stringify({ ...base, ...g });
+    // never past the 500-character limit: fold the oldest receipts into "settled up to"
+    for (let n = MAX_GOT - 1; s.length > LIMITS.value && n >= 0; n--) {
+      const keys = Object.keys(item.got || {}).filter(isDate).sort(), keep = {}; let to = isDate(item.gotTo) ? item.gotTo : '';
+      keys.forEach((k, i) => { if (i >= keys.length - n) keep[k] = item.got[k]; else if (item.got[k] && item.got[k].p > 0 && (!to || k > to)) to = k; });
+      g = gotJson({ got: keep, gotTo: to }); s = JSON.stringify({ ...base, ...g });
+    }
+    return s;
+  }
   if (item.kind === 'spend') return JSON.stringify({ a: Number.isInteger(item.pence) ? item.pence : 0, d: item.date || '', c: item.cat || 'other' });   // a bill's amount in pence; the title is the bill's id
   const o = item.kind === 'date'
     ? { d: item.date || '', r: item.repeat || '' }
@@ -50,7 +89,7 @@ export function encode(item) {
 }
 export function decode(kind, value) {
   if (kind === 'note') return { text: clean(value, LIMITS.value) };
-  if (kind === 'income') { try { const j = JSON.parse(value); return { pence: Number.isInteger(j && j.a) && j.a >= 0 && j.a <= 99999999 ? j.a : 0, freq: INCOME_FREQ.includes(j && j.f) ? j.f : 'monthly', date: isDate(j && j.d) ? j.d : '' }; } catch (_) { return { pence: 0, freq: 'monthly', date: '' }; } }
+  if (kind === 'income') { try { const j = JSON.parse(value); return { pence: Number.isInteger(j && j.a) && j.a >= 0 && j.a <= 99999999 ? j.a : 0, freq: INCOME_FREQ.includes(j && j.f) ? j.f : 'monthly', date: isDate(j && j.d) ? j.d : '', ...gotFrom(j) }; } catch (_) { return { pence: 0, freq: 'monthly', date: '' }; } }
   if (kind === 'spend') { try { const j = JSON.parse(value); return { pence: Number.isInteger(j && j.a) && j.a >= 0 && j.a <= 99999999 ? j.a : 0, date: isDate(j && j.d) ? j.d : '', cat: SPEND_CATS.includes(j && j.c) ? j.c : 'other' }; } catch (_) { return { pence: 0, date: '', cat: 'other' }; } }
   if (kind === 'amount' || kind === 'budget') { try { const j = JSON.parse(value); return { pence: Number.isInteger(j && j.a) && j.a >= 0 && j.a <= 99999999 ? j.a : 0, ...(kind === 'amount' && j && (j.dd === 1 || j.dd === true) ? { dd: true } : {}), ...(kind === 'amount' && j && j.c !== 'bills' && SPEND_CATS.includes(j.c) ? { bc: j.c } : {}) }; } catch (_) { return { pence: 0 }; } }
   let o = {};
@@ -64,7 +103,7 @@ export function normalise(raw) {
   if (!raw || typeof raw !== 'object' || !KINDS.includes(raw.kind)) return null;
   const title = clean(raw.title, LIMITS.title).replace(/\n/g, ' ');
   if (!title) return null;
-  if (raw.kind === 'income') return Number.isInteger(raw.pence) && raw.pence > 0 && raw.pence <= 99999999 && isDate(raw.date) ? { kind: 'income', title, text: '', pence: raw.pence, freq: INCOME_FREQ.includes(raw.freq) ? raw.freq : 'monthly', date: raw.date } : null;
+  if (raw.kind === 'income') return Number.isInteger(raw.pence) && raw.pence > 0 && raw.pence <= 99999999 && isDate(raw.date) ? { kind: 'income', title, text: '', pence: raw.pence, freq: INCOME_FREQ.includes(raw.freq) ? raw.freq : 'monthly', date: raw.date, ...(() => { const c = cleanGot(raw.got, raw.gotTo); return { ...(Object.keys(c.got).length ? { got: c.got } : {}), ...(c.gotTo ? { gotTo: c.gotTo } : {}) }; })() } : null;
   if (raw.kind === 'spend') return Number.isInteger(raw.pence) && raw.pence > 0 && raw.pence <= 99999999 && isDate(raw.date) ? { kind: 'spend', title, text: '', pence: raw.pence, date: raw.date, cat: SPEND_CATS.includes(raw.cat) ? raw.cat : 'other' } : null;
   if (raw.kind === 'budget') return SPEND_CATS.includes(title) && Number.isInteger(raw.pence) && raw.pence > 0 && raw.pence <= 99999999 ? { kind: 'budget', title, text: '', pence: raw.pence } : null;
   if (raw.kind === 'amount') return Number.isInteger(raw.pence) && raw.pence >= 0 && raw.pence <= 99999999 ? { kind: 'amount', title, text: '', pence: raw.pence, ...(raw.dd === true ? { dd: true } : {}), ...(raw.bc !== 'bills' && SPEND_CATS.includes(raw.bc) ? { bc: raw.bc } : {}) } : null;

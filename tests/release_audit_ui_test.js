@@ -41,7 +41,12 @@ const go = async (page, h) => { await page.evaluate((h) => { location.hash = '#/
     // Money: income 2,171.60; bills 908.70 (rent 695 home, EDF 202.71 bills, Netflix 10.99 fun); spending 86.40 → Left 1,176.50
     // budgets: food 450 − 86.40 = 363.60; fun 80 − 10.99 = 69.01 → still to spend 432.61 → spare 743.89
     // bills outside a budget: rent 695 + EDF 202.71 = 897.71 → plan = 2,171.60 − 530 − 897.71 = 743.89 → on plan
-    const hero = (await page.textContent('#view-money .mn-hero')).replace(/\s+/g, ' ');
+    // 0.69.0: "You have now" leads (pay that arrived 1,850 − rent paid 695 − spending 86.40 = 1,068.60); expected 321.60 (Carers,
+    // 25 Dec); projected = 1,068.60 − bills still due (EDF 202.71 + Netflix 10.99 = 213.70) + 321.60 = 1,176.50 (= Left). Spare follows.
+    const have = (await page.textContent('#view-money .mn-hero--have')).replace(/\s+/g, ' ');
+    ok('0.69.0: You have now £1,068.60 (worked out by hand), expected pay not in it', /You have now ?£1,068\.60/.test(have), have.slice(0, 200));
+    ok('0.69.0: Expected +£321.60 (Carers, 25 Dec) and Projected £1,176.50, labelled a forecast', /Expected ?\+£321\.60 ?Carers Fri 25 Dec/.test(have) && /Projected by month end ?£1,176\.50/.test(have) && /forecast/.test(have), have.slice(0, 300));
+    const hero = (await page.textContent('#view-money .mn-hero--spare')).replace(/\s+/g, ' ');
     ok('Spare after budget £743.89 (worked out by hand)', /£743\.89/.test(hero), hero.slice(0, 200));
     ok('…and it says "right on your plan", not "below"', /Right on your plan of £743\.89/.test(hero) && !/below/.test(hero), hero);
     ok('plan line names the bills outside a budget', /bills outside a budget £897\.71/.test(hero), hero);
@@ -53,7 +58,8 @@ const go = async (page, h) => { await page.evaluate((h) => { location.hash = '#/
     ok('"Change dates" is at least 24px tall to tap', h >= 24, h);
     await page.click('#view-money [data-action="mn-tab"][data-tab="income"]'); await page.waitForTimeout(300);
     const inc = (await page.textContent('#view-money .mn-sum')).replace(/\s+/g, ' ');
-    ok('Income tab: "£1,850.00 in, £321.60 still to come" (matches Overview)', /£1,850\.00 in, £321\.60 still to come/.test(inc) && !/Expected in/.test(inc), inc);
+    // 0.69.0 (spec change): pay not arrived yet is labelled "expected"
+    ok('Income tab: "£1,850.00 in, £321.60 expected" (matches Overview)', /£1,850\.00 in, £321\.60 expected/.test(inc) && !/Expected in/.test(inc), inc);
     await page.click('#view-money [data-action="mn-tab"][data-tab="overview"]'); await page.waitForTimeout(300);
     await page.focus('#view-money [data-action="mn-add"][data-dir="in"]'); await page.keyboard.press('Enter'); await page.waitForTimeout(450);
     ok('Add pay: focus moves into the sheet', await page.evaluate(() => document.getElementById('m-mnadd').contains(document.activeElement)));

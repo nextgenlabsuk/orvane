@@ -180,7 +180,11 @@ ok('freqLabel', freqLabel('fortnightly') === 'Every 2 weeks' && freqLabel('x') =
   ok('safe: an older unpaid bill is not taken off, only noted (0.52.0)', od.safe === s.safe && od.older === 1, JSON.stringify(od));
   const neg = M.safeToSpend(items, rem, M.amountMap([...items, { kind: 'amount', id: 'x9', title: 'tv', pence: 500000 }]), '2026-12-09');
   ok('safe: can go negative, no per-day', neg.safe < 0 && neg.perDay === 0);
-  ok('safe: payday itself counts the new pay', M.safeToSpend(items, rem, am, '2026-12-25').moneyIn === 200000);
+  // 0.69.0 (spec change): pay no longer counts just because its date has come; it counts once it's confirmed as arrived.
+  const xmas = M.safeToSpend(items, rem, am, '2026-12-25');
+  ok('safe: on payday the new pay is expected, not counted, until it arrives (0.69.0)', xmas.moneyIn === 0 && xmas.expected >= 200000 && xmas.have === 0, JSON.stringify({ i: xmas.moneyIn, e: xmas.expected, h: xmas.have }));
+  const gotIt = items.map((i) => (i.id === 'w' ? { ...i, ...M.markGot(i, '2026-12-25', 200000, '2026-12-25') } : i));
+  ok('safe: once confirmed, payday counts the new pay', M.safeToSpend(gotIt, rem, am, '2026-12-25').moneyIn === 200000);
   ok('safe: no pay at all', M.safeToSpend([], [], new Map(), '2026-12-09').hasPay === false);
   const tl = M.moneyTimeline(items, rem, am, '2026-11', 25, '2026-12-09');
   ok('timeline: rows in date order, pay first on a day', eq(tl.rows.map((r) => `${r.date}:${r.title}`), ['2026-11-25:Wages', '2026-12-01:Child benefit', '2026-12-01:Rent', '2026-12-15:Council tax', '2026-12-20:TV']), JSON.stringify(tl.rows.map((r) => r.date + r.title)));
@@ -347,11 +351,12 @@ ok('freqLabel', freqLabel('fortnightly') === 'Every 2 weeks' && freqLabel('x') =
   ];
   const rem = [{ id: 'rent', kind: 'bill', title: 'Rent', date: '2026-12-14', done: false }];
   const f = M.displayFigures(items, rem, M.amountMap(items), '2026-12-09', 1, true);
-  ok('display figures: in, bills, spending, left', f.in === 278760 && f.bills === 123514 && f.spending === 6000 && f.left === 278760 - 123514 - 6000 && f.from === '2026-12-01' && f.to === '2026-12-31', JSON.stringify(f));
-  ok('display figures: spare = left - what budgets can still spend', f.toCome === 34000 + (130000 - 123514) && f.spare === f.left - f.toCome, JSON.stringify(f));
+  // 0.69.0 (spec change): the display leads with what has actually happened: pay in, bills paid (rent isn't yet), spending.
+  ok('display figures: in, bills paid, spending, left = what you have now', f.in === 278760 && f.bills === 0 && f.spending === 6000 && f.left === 278760 - 6000 && f.have === f.left && f.from === '2026-12-01' && f.to === '2026-12-31', JSON.stringify(f));
+  ok('display figures: projected = have − rent still to pay; spare is still the month’s plan', f.projected === f.have - 123514 && f.toCome === 34000 + (130000 - 123514) && f.spare === (278760 - 123514 - 6000) - f.toCome, JSON.stringify(f));
   const free = M.displayFigures(items, rem, M.amountMap(items), '2026-12-09', 1, false);
-  ok('free plan: left after bills, no spare', free.left === 278760 - 123514 && !('spare' in free) && free.spending === 0, JSON.stringify(free));
-  ok('only numbers and two dates', Object.keys(f).sort().join() === 'bills,budget,from,in,left,spare,spending,to,toCome' && f.budget === 170000);
+  ok('free plan: what you have (rent not paid yet), no spare', free.left === 278760 && free.projected === 278760 - 123514 && !('spare' in free) && free.spending === 0, JSON.stringify(free));
+  ok('only numbers and two dates', Object.keys(f).sort().join() === 'bills,budget,expected,from,have,in,left,projected,spare,spending,to,toCome' && f.in - f.budget === 278760 - 170000, JSON.stringify(f));
 }
 
 // 0.66.0: Expenses › Categories / Transactions

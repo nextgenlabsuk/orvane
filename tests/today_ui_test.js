@@ -49,7 +49,8 @@ const rows = (page) => page.$$eval('.td-row', (a) => a.map((x) => ({ key: x.data
     const r = await rows(page);
     ok('lines in order: money, calendar, tasks, tea, shopping, helpers', r.map((x) => x.key).join() === 'money,calendar,tasks,tea,shopping,helpers', JSON.stringify(r));
     const m = r.find((x) => x.key === 'money') || {};
-    ok('money: bill due today with amount + direct debit, then safe to spend', /Council tax £120\.00 due today · direct debit/.test(m.text) && /safe to spend/.test(m.text), m.text);
+    // 0.69.0 (spec change): the figure is money you have now + the projection by payday
+    ok('money: bill due today with amount + direct debit, then what you have now and by payday', /Council tax £120\.00 due today · direct debit/.test(m.text) && /You have £2,000\.00 now · £1,880\.00 by payday/.test(m.text), m.text);
     ok('calendar: 2 things, next Dentist 10:30 (school run already passed)', /2 things today/.test((r[1] || {}).text) && /Next: Dentist 10:30/.test((r[1] || {}).text), (r[1] || {}).text);
     ok('tasks: 1 today, 1 overdue', /1 task today/.test((r[2] || {}).text) && /1 overdue/.test((r[2] || {}).text), (r[2] || {}).text);
     ok('tea: Spag bol, mince not on the list (pasta is)', /Tea tonight: Spag bol/.test((r[3] || {}).text) && /Not on the list: Mince$/.test((r[3] || {}).text), (r[3] || {}).text);

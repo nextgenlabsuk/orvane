@@ -469,19 +469,24 @@ function moneySheetHtml() {
     if (!('in' in f)) return `<h2 id="kdSheetH">${icon('lock')} Money</h2><p class="kd-sub">No figures yet. Open Hivora on your phone and they’ll appear here.</p><div class="kd-sheet__foot"><button type="button" class="kd-btn" data-sheet-close>Lock</button></div>`;
     const row = (label, val, cls = '', sub = '') => `<li class="kd-mn__row ${cls}"><span>${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}</span><strong>${val}</strong></li>`;
     const sgn = (n) => `${n < 0 ? '-' : ''}${moneyFmt(n)}`, hasSpare = 'spare' in f;
-    // 0.59.0: Spare after budget is the big number; the plan and a nudge to log spending under it; the rest is the breakdown
-    const head = hasSpare ? `<div class="kd-mn__hero ${f.spare < 0 ? 'is-neg' : 'is-pos'}"><small>${f.spare < 0 ? 'Short after budget' : 'Spare after budget'}</small><strong>${sgn(f.spare)}</strong>
+    // 0.69.0: the big number is the money you actually have now: pay that arrived − bills paid − spending (the phone sends
+    // exactly those). Expected pay and the projection sit beside it (once migration 034 lets the database keep them);
+    // Spare after budget follows as the month's plan.
+    const have = 'have' in f ? f.have : f.left, hasExp = 'expected' in f && 'projected' in f;
+    const head = `<div class="kd-mn__hero ${have < 0 ? 'is-neg' : 'is-pos'}"><small>You have now</small><strong>${sgn(have)}</strong>
+        ${hasExp ? `<p class="kd-mn__exp">Expected <b>+${moneyFmt(f.expected)}</b> · Projected by payday <b>${sgn(f.projected)}</b></p>` : ''}</div>`;
+    const plan = hasSpare ? `<div class="kd-mn__plan-box"><p class="kd-mn__plan-h">${f.spare < 0 ? 'Short after budget' : 'Spare after budget'} · the month’s plan <b>${sgn(f.spare)}</b></p>
         ${'budget' in f ? planLine(f.spare - (f.in - f.budget), f.in - f.budget) : ''}
         ${!f.spending && f.toCome > 0 ? `<p class="kd-mn__warn">No spending logged this month, so all ${moneyFmt(f.toCome)} of the budget still counts as to spend. Log shops in Hivora to make this accurate.</p>` : ''}</div>` : '';
     return `<h2 id="kdSheetH">${icon('lock')} Money${f.from ? ` <small class="kd-mn__when">${esc(shortD(f.from))} – ${esc(shortD(f.to))}</small>` : ''}</h2>
       ${head}
-      <ul class="kd-mn${hasSpare ? ' kd-mn--small' : ''}">
-        ${row('Money in', `+${moneyFmt(f.in)}`, 'is-in')}
-        ${row('Bills', `-${moneyFmt(f.bills)}`)}
+      <ul class="kd-mn kd-mn--small">
+        ${row('Pay that arrived', `+${moneyFmt(f.in)}`, 'is-in')}
+        ${row('Bills paid', `-${moneyFmt(f.bills)}`)}
         ${row('Spending', `-${moneyFmt(f.spending)}`)}
-        ${hasSpare ? row('Budget still to spend', `-${moneyFmt(f.toCome)}`) : ''}
-        ${row(hasSpare ? 'Left before the rest of the budget' : 'Left', sgn(f.left), hasSpare ? '' : 'is-total')}
+        ${row('You have now', sgn(have), 'is-total')}
       </ul>
+      ${plan}
       <p class="kd-sheet__msg" role="status">${esc(agoLabel(money.updatedAt))}. Locks itself in a minute.</p>
       <div class="kd-sheet__foot"><button type="button" class="kd-btn" data-sheet-close>${icon('lock')}Lock now</button></div>`;
   }

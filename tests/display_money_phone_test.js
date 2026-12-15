@@ -39,13 +39,15 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   const be = () => page.evaluate(() => { const m = window.__be.money['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa']; return { pin: m && m.pin, figures: m && m.figures, puts: window.__be.moneyPuts || 0 }; });
   let b = await be();
   ok('PIN saved and the figures sent straight away', b.pin === '4821' && b.figures && b.figures.in === 200000, JSON.stringify(b));
-  ok('only the five figures and dates are sent', b.figures && Object.keys(b.figures).every((k) => ['from', 'to', 'in', 'bills', 'spending', 'left', 'spare', 'toCome'].includes(k)), JSON.stringify(b.figures));
+  // 0.69.0: + have / expected / projected (numbers only; the database keeps them once migration 034 is applied)
+  ok('only the figures and dates are sent', b.figures && Object.keys(b.figures).every((k) => ['from', 'to', 'in', 'bills', 'spending', 'left', 'spare', 'toCome', 'budget', 'have', 'expected', 'projected'].includes(k)), JSON.stringify(b.figures));
   ok('Settings now shows Change PIN and Turn off', /Change PIN/.test(await page.textContent('#kdMoney')) && /Turn off/.test(await page.textContent('#kdMoney')));
   // A new bill changes the figures: they're sent again (a few seconds later), but not when nothing changed
   await page.evaluate(() => { const { Store } = window.DAYMATE; const r = Store.add('reminders', { title: 'Rent', kind: 'bill', category: 'bills', repeat: '', important: false, date: window.DAYMATE.helpers.todayStr(), time: '', note: '', done: false }); Store.add('household', { kind: 'amount', title: r.id, text: '', pence: 48800 }); });
   await page.waitForTimeout(3800);
   b = await be();
-  ok('a new bill updates the figures on the display', b.figures.bills === 48800 && b.figures.left === 200000 - 48800, JSON.stringify(b.figures));
+  // 0.69.0 (spec change): a bill due but not paid yet doesn't take money you have; it comes off the projection
+  ok('a new bill updates the figures on the display (projection down, money you have unchanged until it’s paid)', b.figures.projected === 200000 - 48800 && b.figures.left === 200000 && b.figures.bills === 0, JSON.stringify(b.figures));
   const puts = b.puts; await page.evaluate(() => window.DAYMATE.views.renderAll()); await page.waitForTimeout(3800);
   ok('nothing changed: nothing sent', (await be()).puts === puts);
   // Turn off

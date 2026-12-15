@@ -280,16 +280,60 @@ export function incomeDatesInMonth(inc, ym) {
   for (; d <= end; d = addDays(d, step)) if (d >= first) out.push(d);
   return out;
 }
-/** Every pay that lands in the month, with its date, for the list. */
-export function incomeInMonth(items, ym) {
+/* ---------------- 0.69.0: money that has arrived vs money that is expected ---------------- */
+/** Pay dated before this day counts as received (it was in Hivora before the "Did it arrive?" check existed). From this
+ *  day on, a payment only counts as received once someone confirms it. */
+export const PAY_CONFIRM_FROM = '2026-12-16';
+/** Where one payment of a pay stands:
+ *  'in'       arrived: confirmed (got[date].p > 0, maybe a different amount or day), settled (on or before gotTo), dated
+ *             before PAY_CONFIRM_FROM, or dated before the pay was added to Hivora;
+ *  'missed'   confirmed it didn't come (got[date].p === 0): counts as nothing;
+ *  'late'     its date has passed but nobody has confirmed it (still expected, never counted as money you have);
+ *  'expected' still to come.
+ *  pence = what counts for this payment (the amount that arrived, else the expected amount, 0 when missed). */
+export function payState(inc, date, today = '') {
+  const g = inc && inc.got && inc.got[date];
+  if (g && Number.isInteger(g.p)) return g.p > 0 ? { state: 'in', pence: g.p, on: g.d || date, confirmed: true } : { state: 'missed', pence: 0, on: '', confirmed: true };
+  const added = String((inc && inc.createdAt) || '').slice(0, 10);
+  // (never for a date still to come: a future payment can only be "in" if someone confirms it arrived early)
+  if ((!today || date <= today) && (date < PAY_CONFIRM_FROM || (inc && inc.gotTo && date <= inc.gotTo) || (/^\d{4}-\d{2}-\d{2}$/.test(added) && date < added))) return { state: 'in', pence: inc.pence, on: date, confirmed: false };
+  return { state: today && date < today ? 'late' : 'expected', pence: inc.pence, on: '', confirmed: false };
+}
+/** The record change for "it arrived" / "it didn't come": got[date] = { p, d }. pence 0 = didn't come. */
+export function markGot(inc, date, pence, on) {
+  const got = { ...((inc && inc.got) || {}) };
+  got[date] = { p: Math.max(0, Math.round(pence)), d: on || date };
+  return { got };
+}
+/** Before a pay is edited (new amount, date or how often): record the payments from EARLIER money months that came in
+ *  at the amount they came in at, so an edit (a pay rise, a typo fixed) changes this month and what's still expected,
+ *  never last month's history. `before` = the first day of the window "You have now" covers (payWindow().from). Payments confirmed one by one keep their
+ *  own amount anyway. Looks back `days` days. Returns { got } or {}. */
+export function keepHistory(inc, today, before = today, days = 62) {
+  if (!inc || inc.kind !== 'income') return {};
+  const got = { ...(inc.got || {}) }; let n = 0;
+  for (const p of incomeInRange([inc], addDays(today, -days), today, today)) if (p.date < before && p.state === 'in' && !got[p.date]) { got[p.date] = { p: p.pence, d: p.on || p.date }; n++; }
+  return n ? { got } : {};
+}
+/** Undo a confirmation: the payment goes back to expected (or late). */
+export function unmarkGot(inc, date) { const got = { ...((inc && inc.got) || {}) }; delete got[date]; return { got }; }
+/** Payments to ask about: dated today or earlier, in the last `days` days, not confirmed or settled. Oldest first. */
+export function payToConfirm(items, today, days = 45) {
+  const out = [], from = addDays(today, -days);
+  for (const p of incomeInRange(items, from, today, today)) if (p.state === 'late' || (p.state === 'expected' && p.date === today)) out.push(p);
+  return out;
+}
+
+/** Every pay that lands in the month, with its date, for the list. 0.69.0: with state / pence (what counts) / planned. */
+export function incomeInMonth(items, ym, today = '') {
   const out = [];
-  for (const i of uniqueById(items)) if (i && i.kind === 'income') for (const d of incomeDatesInMonth(i, ym)) out.push({ id: i.id, title: i.title, pence: i.pence, date: d, freq: i.freq });
+  for (const i of uniqueById(items)) if (i && i.kind === 'income') for (const d of incomeDatesInMonth(i, ym)) { const st = payState(i, d, today); out.push({ id: i.id, title: i.title, pence: st.pence, planned: i.pence, date: d, freq: i.freq, state: st.state, on: st.on, confirmed: st.confirmed }); }
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
 }
 /** Every pay between two dates (inclusive). */
-export function incomeInRange(items, from, to) {
+export function incomeInRange(items, from, to, today = '') {
   const out = [];
-  for (let ym = from.slice(0, 7); ym <= to.slice(0, 7); ym = shiftMonth(ym, 1)) for (const p of incomeInMonth(items, ym)) if (p.date >= from && p.date <= to) out.push(p);
+  for (let ym = from.slice(0, 7); ym <= to.slice(0, 7); ym = shiftMonth(ym, 1)) for (const p of incomeInMonth(items, ym, today)) if (p.date >= from && p.date <= to) out.push(p);
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
 }
 /** The next pay on or after `today` (any income), or null. */
@@ -343,14 +387,16 @@ export const billsInMonth = (reminders, ym) => { const p = periodFor(ym, 1); ret
 /** The month at a glance: money in, bills out, spending out, and what is left. Spending only counts when `withSpending` (Premium logs it).
  *  With a pay day (2-31) the "month" runs from that day to the day before the next one, e.g. 14 Dec to 13 Jan. */
 export function monthOverview(items, reminders, amounts, ym, withSpending, payDay = 1, today = '') {
-  const p = periodFor(ym, payDay), income = incomeInRange(items, p.from, p.to), incomeTotal = income.reduce((n, x) => n + x.pence, 0);
-  // 0.67.0: Hivora has no "received" tick, so pay counts as in once its date has come (today included); the rest is still to come.
-  const got = today ? income.filter((x) => x.date <= today) : [], incomeIn = got.reduce((n, x) => n + x.pence, 0);
+  const p = periodFor(ym, payDay), income = incomeInRange(items, p.from, p.to, today), incomeTotal = income.reduce((n, x) => n + x.pence, 0);
+  // 0.69.0: pay is "in" only once it has arrived (confirmed, or from before the check existed); a date passing isn't enough.
+  // incomeTotal is still the month's plan: what arrived + what is expected (a payment that didn't come counts as 0).
+  const got = income.filter((x) => x.state === 'in'), incomeIn = got.reduce((n, x) => n + x.pence, 0);
+  const due = income.filter((x) => x.state === 'expected' || x.state === 'late');
   let bills = 0, billsMissing = 0, billCount = 0;
   for (const { bill: b } of billsInRange(reminders, p.from, p.to)) { billCount++; const a = amounts && amounts.get(b.id); if (a) bills += a.pence; else billsMissing++; }
   const spending = withSpending ? spendInRange(items, p.from, p.to).reduce((n, e) => n + e.pence, 0) : 0;
   const leftAfterBills = incomeTotal - bills, left = leftAfterBills - spending;
-  return { incomeTotal, incomeCount: income.length, incomeIn, incomeInCount: got.length, incomeToCome: today ? incomeTotal - incomeIn : 0, incomeToComeCount: today ? income.length - got.length : 0,
+  return { incomeTotal, incomeCount: income.length, incomeIn, incomeInCount: got.length, incomeToCome: due.reduce((n, x) => n + x.pence, 0), incomeToComeCount: due.length, incomeLateCount: due.filter((x) => x.state === 'late').length,
     bills, billsMissing, billCount, spending, leftAfterBills, left };
 }
 
@@ -375,14 +421,18 @@ export function payWindow(items, today, payDay = 1) {
  *  perDay spreads it over the days left, today included. */
 export function safeToSpend(items, reminders, amounts, today, payDay = 1, withSpending = false) {
   const w = payWindow(items, today, payDay);
-  const income = incomeInRange(items, w.from, today), moneyIn = income.reduce((n, x) => n + x.pence, 0);
-  let billsTotal = 0, ahead = 0, aheadCount = 0, missing = 0;
+  // 0.69.0: only pay that has arrived counts (confirmed, or from before the check existed), even if arrived early;
+  // expected and late pay is listed separately and only goes into the projection.
+  const all = incomeInRange(items, w.from, w.to, today), income = all.filter((x) => x.state === 'in'), moneyIn = income.reduce((n, x) => n + x.pence, 0);
+  const expectedList = all.filter((x) => x.state === 'expected' || x.state === 'late'), expected = expectedList.reduce((n, x) => n + x.pence, 0);
+  let billsTotal = 0, ahead = 0, aheadCount = 0, missing = 0, billsPaid = 0;
   const seen = new Set();
   for (const x of billsInRange(reminders, w.from, w.to)) {
     seen.add(`${x.bill.id}|${x.date}`);
     const a = amounts && amounts.get(x.bill.id);
     if (!a) { missing++; continue; }
     billsTotal += a.pence;
+    if ((x.bill.done && !x.projected) || x.backfill) billsPaid += a.pence;
     if (x.date > today && !x.backfill && !(x.bill.done && !x.projected)) { ahead += a.pence; aheadCount++; }
   }
   let older = 0;                               // unpaid from before this pay window: not counted (0.52.0), only reported
@@ -391,14 +441,18 @@ export function safeToSpend(items, reminders, amounts, today, payDay = 1, withSp
   const safe = moneyIn - billsTotal - spending;
   const days = Math.max(1, daysBetween(today, w.to) + 1);
   const hasPay = (items || []).some((i) => i && i.kind === 'income');
-  return { safe, perDay: safe > 0 ? Math.floor(safe / days) : 0, days, from: w.from, to: w.to, by: w.by, moneyIn, bills: billsTotal, spending, ahead, aheadCount, missing, hasPay, paidSinceStart: income.length, older };
+  // 0.69.0: the three figures. have = money that has actually come in, minus bills already paid and spending logged.
+  // projected = have + expected pay − bills still to pay, by the end of the window (= safe + expected).
+  const have = moneyIn - billsPaid - spending, projected = safe + expected;
+  return { safe, perDay: safe > 0 ? Math.floor(safe / days) : 0, days, from: w.from, to: w.to, by: w.by, moneyIn, bills: billsTotal, spending, ahead, aheadCount, missing, hasPay, paidSinceStart: income.length, older,
+    have, billsPaid, billsDue: billsTotal - billsPaid, expected, expectedCount: expectedList.length, expectedList, lateCount: expectedList.filter((x) => x.state === 'late').length, projected };
 }
 
 /** Every pay and bill in a money month, in date order, with a running total from the start of the month.
  *  Pay comes before bills on the same day. Bills without an amount are listed but don't move the total. */
 export function moneyTimeline(items, reminders, amounts, ym, payDay = 1, today = '', withSpending = false) {
   const p = periodFor(ym, payDay), rows = [];
-  for (const x of incomeInRange(items, p.from, p.to)) rows.push({ type: 'in', id: x.id, title: x.title, date: x.date, pence: x.pence, paid: false, projected: false });
+  for (const x of incomeInRange(items, p.from, p.to, today)) rows.push({ type: 'in', id: x.id, title: x.title, date: x.date, pence: x.pence, planned: x.planned, state: x.state, on: x.on, paid: x.state === 'in', projected: false });
   for (const { bill, date, projected, backfill } of billsInRange(reminders, p.from, p.to)) {
     const a = amounts && amounts.get(bill.id);
     rows.push({ type: 'out', id: bill.id, title: bill.title, date, pence: a ? a.pence : null, paid: (!projected && !!bill.done) || !!backfill, projected, dd: !!(a && a.dd) });
@@ -409,6 +463,23 @@ export function moneyTimeline(items, reminders, amounts, ym, payDay = 1, today =
   // 0.67.0: logged spending (Premium) isn't a row, but it's taken off at the end so the timeline lands on Overview's Left.
   const spending = withSpending ? spendInRange(items, p.from, p.to).reduce((n, e) => n + e.pence, 0) : 0;
   return { from: p.from, to: p.to, rows, end: bal, spending, endAfterSpending: bal - spending, pastCount: rows.filter((r) => r.past).length };
+}
+
+/** 0.69.0: the timeline for the month you're in, as a forecast. It starts from what you actually have now (st.have:
+ *  pay that arrived − bills paid − spending logged) and moves only on the rows that haven't happened yet: a bill still to
+ *  pay comes off on its date, expected pay goes on on its date (late pay, not confirmed yet, stays on the list and still
+ *  counts only in the forecast). Rows already counted in "have" and dated before today fold into "Earlier".
+ *  balance = the projected balance after that row; forecast = false only for a row that has happened, today or earlier. */
+export function moneyForecast(tl, st, today) {
+  let bal = st.have;
+  for (const r of tl.rows) {
+    const done = r.type === 'out' ? !!r.paid : r.state === 'in' || r.state === 'missed';
+    r.past = !!today && r.date < today && done;
+    if (r.past) { r.balance = null; continue; }
+    if (!done && r.pence != null) bal += r.type === 'in' ? r.pence : -r.pence;
+    r.balance = bal; r.forecast = !done || r.date > today;
+  }
+  return { start: st.have, end: bal, rows: tl.rows };
 }
 
 /* ---------------- 0.48.0: bills paid by direct debit ---------------- */
@@ -442,9 +513,10 @@ export function moneyHeadline(items, reminders, amounts, today, payDay = 1, prem
   const ym = periodKeyFor(today, payDay);
   const o = monthOverview(items, reminders, amounts, ym, premium, payDay, today);
   const sp = premium ? spareAfterBudget(o, budgetSummary(items, reminders, amounts, ym, payDay, today)) : null;
-  if (sp) return { kind: 'spare', pence: sp.pence, spare: sp, overview: o };
   const st = safeToSpend(items, reminders, amounts, today, payDay, premium);
-  if (st.hasPay) return { kind: 'safe', pence: st.safe, perDay: st.perDay, days: st.days, safe: st, overview: o };
+  // 0.69.0: lead with the money you actually have; expected pay and the projection come with it, never inside it.
+  if (st.hasPay) return { kind: 'have', pence: st.have, expected: st.expected, expectedCount: st.expectedCount, projected: st.projected, perDay: st.perDay, days: st.days, safe: st, spare: sp, overview: o };
+  if (sp) return { kind: 'spare', pence: sp.pence, spare: sp, overview: o };
   if (!o.incomeCount && !o.billCount) return { kind: 'none', pence: 0, overview: o };
   return { kind: 'left', pence: premium ? o.left : o.leftAfterBills, overview: o };
 }
@@ -454,11 +526,17 @@ export function moneyHeadline(items, reminders, amounts, today, payDay = 1, prem
  *  the same sums as Money › Overview. Only these numbers ever leave the phone for the display. */
 export function displayFigures(items, reminders, amounts, today, payDay = 1, withSpending = false) {
   const ym = periodKeyFor(today, payDay), p = periodFor(ym, payDay);
-  const o = monthOverview(items, reminders, amounts, ym, withSpending, payDay);
+  const o = monthOverview(items, reminders, amounts, ym, withSpending, payDay, today);
   const sp = withSpending ? spareAfterBudget(o, budgetSummary(items, reminders, amounts, ym, payDay)) : null;
-  const out = { from: p.from, to: p.to, in: o.incomeTotal, bills: o.bills, spending: o.spending, left: withSpending ? o.left : o.leftAfterBills };
-  // 0.59.0: budget, for Planned spare. 0.68.0: the display works the plan out as in − budget, so `budget` here is everything
-  // planned out (budgets + bills outside a budget); same plan as the phone, no database change.
-  if (sp) { out.spare = sp.pence; out.toCome = sp.toCome; out.budget = sp.budget + sp.billsOutside; }
+  const st = safeToSpend(items, reminders, amounts, today, payDay, withSpending);
+  // 0.69.0: the display leads with the money you actually have. in / bills / spending are what has really happened
+  // (pay that arrived, bills paid, spending logged), so in − bills − spending = left = what you have now. Expected pay and
+  // the projection travel separately (have / expected / projected: shown once migration 034 lets the database keep them).
+  const out = st.hasPay
+    ? { from: st.from, to: st.to, in: st.moneyIn, bills: st.billsPaid, spending: st.spending, left: st.have, have: st.have, expected: st.expected, projected: st.projected }
+    : { from: p.from, to: p.to, in: o.incomeIn, bills: o.bills, spending: o.spending, left: withSpending ? o.left : o.leftAfterBills };
+  // 0.59.0: budget, for Planned spare. 0.68.0/0.69.0: the display works the plan out as in − budget, so `budget` is set so
+  // that in − budget is the phone's plan (pay − budgets − bills outside a budget); no database change.
+  if (sp) { out.spare = sp.pence; out.toCome = sp.toCome; out.budget = out.in - sp.planned; }
   return out;
 }

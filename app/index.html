@@ -683,6 +683,26 @@
     </section>
   </div>
 
+  <!-- 0.69.0: one payment of a pay: did it arrive? (amount + day it arrived, didn't come, undo) -->
+  <div class="modal" id="m-payin" hidden>
+    <div class="modal__scrim" data-action="close-modal"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="mnPiTitle">
+      <div class="sheet__head"><span class="sheet__grab" aria-hidden="true"></span>
+        <div class="sheet__titlebar"><h2 id="mnPiTitle">Payment</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div></div>
+      <form class="sheet__form" id="mnPiForm" novalidate>
+        <div class="sheet__scroll">
+          <p class="mn-pi__info" id="mnPiInfo"></p>
+          <p class="fine" id="mnPiState"></p>
+          <div class="field"><label class="field__label" for="mnPiAmount">Amount that arrived (£)</label><input class="input" id="mnPiAmount" type="text" inputmode="decimal" maxlength="12" autocomplete="off"></div>
+          <div class="field"><label class="field__label" for="mnPiDate">Day it arrived</label><input class="input" id="mnPiDate" type="date"></div>
+          <p class="field__error" id="mnPiError" role="alert"></p>
+          <div class="mn-pi__more"><button type="button" class="btn btn--sm btn--ghost" id="mnPiMissed" data-action="mn-pay-missed">It didn’t come</button><button type="button" class="btn btn--sm btn--ghost" id="mnPiUndo" data-action="mn-pay-undo" hidden>Back to expected</button><button type="button" class="btn btn--sm btn--ghost" data-action="mn-pay-edit">Edit this pay</button></div>
+        </div>
+        <div class="sheet__actions"><button type="submit" class="btn btn--primary" id="mnPiSave">It arrived</button></div>
+      </form>
+    </section>
+  </div>
+
   <!-- 0.56.0: Little Helpers — give a star -->
   <div class="modal" id="m-star" hidden>
     <div class="modal__scrim" data-action="close-modal"></div>

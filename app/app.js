@@ -44,7 +44,7 @@
   const APP = {
     name: 'Hivora',
     tagline: 'Your Life, Better Organised.',
-    version: '0.68.0',
+    version: '0.69.0',
     stage: 3,
     storageKey: 'daymate:v1',          // anonymous / signed-out data (unchanged from Part 1)
     userKeyPrefix: 'daymate:u:',       // per-user cache once signed in
@@ -513,7 +513,11 @@
           const title = cleanText(h.title, 80);
           if (!title) return;
           const rec = { id: id(h.id), kind: h.kind, title, text: cleanMultiline(h.text, h.kind === 'note' ? 500 : 300), createdAt: stamp(h.createdAt), updatedAt: stamp(h.updatedAt) };
-          if (h.kind === 'income') { if (!Number.isInteger(h.pence) || h.pence < 1 || h.pence > 99999999 || !isValidDate(h.date)) return; rec.pence = h.pence; rec.text = ''; rec.date = h.date; rec.freq = ['monthly', 'fourweekly', 'fortnightly', 'weekly', 'once'].includes(h.freq) ? h.freq : 'monthly'; }
+          if (h.kind === 'income') { if (!Number.isInteger(h.pence) || h.pence < 1 || h.pence > 99999999 || !isValidDate(h.date)) return; rec.pence = h.pence; rec.text = ''; rec.date = h.date; rec.freq = ['monthly', 'fourweekly', 'fortnightly', 'weekly', 'once'].includes(h.freq) ? h.freq : 'monthly';
+            // 0.69.0: which payments came in ({ date: { p, d } }) and "settled up to" (see household-logic cleanGot)
+            const ymd = (x) => isValidDate(x);
+            if (h.got && typeof h.got === 'object' && !Array.isArray(h.got)) { const g = {}; Object.keys(h.got).filter(ymd).sort().slice(-10).forEach((k) => { const v = h.got[k]; if (v && Number.isInteger(v.p) && v.p >= 0 && v.p <= 99999999) g[k] = { p: v.p, d: ymd(v.d) ? v.d : k }; }); if (Object.keys(g).length) rec.got = g; }
+            if (ymd(h.gotTo)) rec.gotTo = h.gotTo; }
           if (h.kind === 'amount' || h.kind === 'budget' || h.kind === 'spend') {
             if (!Number.isInteger(h.pence) || h.pence < 0 || h.pence > 99999999) return; rec.pence = h.pence; rec.text = '';
             if (h.kind === 'amount' && h.dd === true) rec.dd = true;                       // 0.48.0: paid by direct debit

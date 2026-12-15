@@ -1,0 +1,3 @@
+-- Undo migration 034: money_display_put() stops keeping have / expected / projected. Run 032's money_display_put again
+-- (keeps 'budget'), or 030's if 032 was never applied. The display then shows "You have now" from `left` without the
+-- Expected / Projected line. No data to undo: the figures are replaced on the next save from the phone.

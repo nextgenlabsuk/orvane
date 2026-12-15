@@ -28,18 +28,26 @@ export const PALETTES = {
   forestsage: { name: 'Forest & Sage', note: 'Deep forest and sage with warm ochre', accent: '#4f8a5f', honey: '#D9A441', iris: '#9DB89A', dark: { top: '#17301f', bottom: '#0b1a11', tint: '175,215,185', accent: '#8cc79a' }, light: { top: '#f3f2e8', bottom: '#e2e7d4', ink: '#1c3324', accent: '#3b6e4a' } },
   amethyst: { name: 'Amethyst Dusk', note: 'Deep plum with violet and warm gold', accent: '#7259d6', honey: '#F5B940', iris: '#C9A8F0', dark: { top: '#251641', bottom: '#110a20', tint: '205,185,255', accent: '#9a8ae0' }, light: { top: '#f5f1fc', bottom: '#e6ddf7', ink: '#26173f', accent: '#5f4bb8' } },
   nordic:   { name: 'Nordic Sand & Ochre', note: 'Warm cream and sand with soft ochre', accent: '#c0703f', honey: '#EEC15A', iris: '#9FA8DC', dark: { top: '#2a231d', bottom: '#16120e', tint: '240,215,185', accent: '#e2a273' }, light: { top: '#fbf6ee', bottom: '#efe4d2', ink: '#3b2f24', accent: '#a85a2c' } },
+  /* 0.71.0 Hairline Bento: opaque matte surfaces, 1px hairlines, no blur or glow (styles.css "Hairline Bento" block does the shapes).
+     flat = exact surface colours instead of colours worked out from a gradient. Light is our own matching version (Luke gave dark values). */
+  bento: { name: 'Hairline Bento', note: 'Matte charcoal, crisp hairlines, honey gold. No glass', accent: '#FFC95C', honey: '#FFC95C', iris: '#9E9591',
+    dark: { top: '#120F0E', bottom: '#120F0E', tint: '255,255,255', accent: '#FFC95C' }, light: { top: '#F4F1EE', bottom: '#F4F1EE', ink: '#1B1614', accent: '#9A6A00' },
+    flat: {
+      dark: { page: '#120F0E', card: '#1B1614', nest: '#251E1B', text: '#F5F2F0', soft: '#DDD6D2', muted: '#9E9591', line: 'rgba(255, 255, 255, 0.08)', top: 'rgba(255, 255, 255, 0.16)', ov: '255, 255, 255', deep: '#0C0A09' },
+      light: { page: '#F4F1EE', card: '#FFFFFF', nest: '#EFEAE6', text: '#1B1614', soft: '#3A322E', muted: '#6B625E', line: 'rgba(27, 22, 20, 0.10)', top: 'rgba(27, 22, 20, 0.18)', ov: '27, 22, 20', deep: '#E8E2DD' },
+    } },
   citrus:   { name: 'Citrus', note: 'Fresh lime and sunny yellow', accent: '#7bc000', dark: { top: '#3b6a05', bottom: '#173003', tint: '225,250,130', accent: '#c6ee3a' }, light: { top: '#f4ffd0', bottom: '#e0f69a', ink: '#233a02', accent: '#4f7d00' } },
 };
 export const PALETTE_IDS = Object.keys(PALETTES);
 /** How the theme picker groups the themes (0.37.0). Every theme is in exactly one group (tests/look_logic_test.mjs). */
 export const THEME_GROUPS = [
-  { id: 'hive', name: 'Hive collection', note: 'Hivora’s own looks, with honey-gold highlights', ids: ['default', 'forestsage', 'amethyst', 'nordic'], hive: true },
+  { id: 'hive', name: 'Hive collection', note: 'Hivora’s own looks, with honey-gold highlights', ids: ['default', 'forestsage', 'amethyst', 'nordic', 'bento'], hive: true },
   { id: 'recommended', name: 'Blues', note: 'Close cousins of the Hivora look', ids: ['electric', 'midnight', 'northern'] },
   { id: 'calm', name: 'Calm', note: 'Soft and easy on the eyes', ids: ['ocean', 'jade', 'forest', 'sage', 'lavender', 'graphite', 'minimal'] },
   { id: 'warm', name: 'Warm', note: 'Cosy oranges, pinks and gold', ids: ['sunset', 'copper', 'rose', 'obsidian'], premium: true },
   { id: 'bold', name: 'Bold', note: 'Bright colours that stand out', ids: ['berry', 'tropical', 'ember', 'citrus'], premium: true },
 ];
-/** Premium (0.38.0): the Warm and Bold themes and your own photo background. Free keeps the Hive collection, Blues and Calm (14 themes from 0.63.0), every built-in
+/** Premium (0.38.0): the Warm and Bold themes and your own photo background. Free keeps the Hive collection, Blues and Calm (15 themes from 0.71.0), every built-in
  *  background and any accent colour. Someone who already uses a Premium theme keeps it; they just can't switch to another one. */
 export const isPremiumTheme = (id) => THEME_GROUPS.some((g) => g.premium && g.ids.includes(id));
 export const isPremiumBg = (id) => id === 'custom';
@@ -144,6 +152,20 @@ export function hiveTokens(pal, variant, page, card, accent) {
 
 /* ---------------- surfaces ---------------- */
 function surfaces(pal, variant) {
+  if (pal.flat) {   // 0.71.0: exact matte surfaces, no translucency, no glow
+    const f = pal.flat[variant], page = hexToRgb(f.page), card = hexToRgb(f.card);
+    return {
+      page, cardBg: card, text: hexToRgb(f.text), muted: hexToRgb(f.muted), faint: hexToRgb(f.muted),
+      vars: {
+        '--navy-950': f.deep, '--navy-900': f.page, '--navy-850': f.card, '--navy-800': f.card, '--navy-700': f.nest,
+        '--page-bg': f.page, '--card-a': f.card, '--card-b': f.card, '--line': f.line, '--line-strong': f.top, '--glass-hi': 'transparent', '--glass-blur': '0px',
+        '--sheet-bg': f.card, '--toast-bg': f.nest, '--bar-bg': f.card, '--inset': f.nest, '--field-bg': f.nest, '--ov': f.ov, '--bento-nest': f.nest, '--bento-top': f.top,
+        '--text': f.text, '--text-soft': f.soft, '--muted': f.muted, '--faint': f.muted,
+        '--shadow-card': 'none', '--shadow-soft': 'none', '--pop-shadow': 'none',
+        '--glow-1': 'transparent', '--glow-2': 'transparent', '--glow-3': 'transparent', '--glow-4': 'transparent', '--glow-off': '1',
+      },
+    };
+  }
   const d = pal[variant]; if (!d) return null;
   if (variant === 'dark') {
     const top = vivid(hexToRgb(d.top)), bottom = vivid(hexToRgb(d.bottom)), tint = vivid(d.tint.split(',').map(Number)); const T = rgbToHex(top), B = rgbToHex(bottom);
@@ -263,7 +285,12 @@ export function buildTokens(look, variant) {
   const accent = l.accent || (l.palette !== 'default' ? paletteAccent(l.palette, variant) : '');
   const cardRgb = s ? s.cardBg : (variant === 'dark' ? mix(pageRgb, [168, 190, 255], 0.14) : mix(pageRgb, WHITE, 0.7));
   if (accent) { const a = accentTokens(accent, variant, pageRgb, cardRgb, !!(s && pal.honey)); Object.keys(a).forEach((k) => { if (k[0] !== '_') out[k] = a[k]; }); }
-  if (s) Object.assign(out, hiveTokens(pal, variant, pageRgb, cardRgb, accent));   // the stock look's hive colours live in styles.css
+  if (s) Object.assign(out, hiveTokens(pal, variant, pageRgb, cardRgb, accent));
+  if (pal && pal.flat && !l.accent) {   // 0.71.0 Hairline Bento: flat honey fills, no colour-shifted gradients
+    const g = '#FFC95C', f = pal.flat[variant];
+    Object.assign(out, { '--grad-accent': `linear-gradient(${g}, ${g})`, '--chip-on-bg': g, '--chip-on-text': '#120F0E', '--on-accent': '#120F0E', '--on-gold': '#120F0E', '--hive-gold': g,
+      '--sel-bg': 'rgba(255, 201, 92, 0.16)', '--ov-1': f.card, '--ov-2': f.card, '--ov-3': f.card, '--ring-1': g, '--blue-rgb': '255, 201, 92' });
+  }   // the stock look's hive colours live in styles.css
   if (!s && (l.bg !== 'default')) s = { page: pageRgb, cardBg: variant === 'dark' ? mix(pageRgb, [168, 190, 255], 0.14) : mix(pageRgb, WHITE, 0.7), muted: variant === 'dark' ? [179, 192, 230] : [76, 88, 128], text: variant === 'dark' ? WHITE : [10, 21, 64] };
   if (l.bg !== 'default') {
     if (accent) s.accent = accentTokens(accent, variant, pageRgb, cardRgb)._text;

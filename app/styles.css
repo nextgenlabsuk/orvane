@@ -3011,3 +3011,81 @@ html[data-ui-lt380] .qa-grid { grid-template-columns: repeat(2, minmax(0, 1fr));
 html[data-ui-lt380] .qa-tile, html[data-ui-lt380] .qa-tile__text { min-width: 0; }
 html[data-ui-lt380] .qa-tile__text { overflow-wrap: break-word; }
 html[data-ui-lt340] .qa-grid { grid-template-columns: 1fr; }
+
+/* ==========================================================================
+   0.71.0 — Hairline Bento theme (data-palette="bento"). Colours come from look-logic (flat surfaces);
+   this block swaps the glass recipe for opaque matte cards: no blur, no glows, no soft shadows,
+   1px hairlines with a brighter top edge, 16px cards, 10px pills, a 12px widget gap.
+   ========================================================================== */
+:root[data-palette="bento"] { --r-xl: 16px; --r-lg: 16px; --r-md: 12px; --r-sm: 10px; --bento-gold: #FFC95C; }
+:root[data-palette="bento"] *, :root[data-palette="bento"] *::before, :root[data-palette="bento"] *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+:root[data-palette="bento"] body::before, :root[data-palette="bento"] body::after { background: none !important; }
+:root[data-palette="bento"] body { background: var(--page-bg); }
+
+/* cards: opaque, hairline, brighter top rim, no shadow */
+:root[data-palette="bento"] .card, :root[data-palette="bento"] .askbar, :root[data-palette="bento"] .row, :root[data-palette="bento"] .task,
+:root[data-palette="bento"] .up, :root[data-palette="bento"] .shop__item, :root[data-palette="bento"] .pfeat, :root[data-palette="bento"] .qa,
+:root[data-palette="bento"] .timeline__card, :root[data-palette="bento"] .mn-cats, :root[data-palette="bento"] .mn-txs {
+  background: var(--card-a); border: 1px solid var(--line); border-top-color: var(--bento-top); box-shadow: none;
+}
+:root[data-palette="bento"] .card { border-radius: 16px; }
+:root[data-palette="bento"] .row, :root[data-palette="bento"] .task, :root[data-palette="bento"] .up, :root[data-palette="bento"] .qa, :root[data-palette="bento"] .timeline__card { border-radius: 12px; }
+:root[data-palette="bento"] .sheet, :root[data-palette="bento"] .toast, :root[data-palette="bento"] .nav, :root[data-palette="bento"] .hw-menu, :root[data-palette="bento"] .orb__menu {
+  background: var(--card-a); border: 1px solid var(--line); border-top-color: var(--bento-top); box-shadow: none;
+}
+:root[data-palette="bento"] .nav { border-radius: 16px; }
+
+/* nested pills and buttons: #251E1B, 10px */
+:root[data-palette="bento"] .btn--ghost, :root[data-palette="bento"] .btn--sm, :root[data-palette="bento"] .mapbtn, :root[data-palette="bento"] .mapbtn--apple,
+:root[data-palette="bento"] .chip, :root[data-palette="bento"] .stat, :root[data-palette="bento"] .mn-sub, :root[data-palette="bento"] .mn-tabs, :root[data-palette="bento"] .hh-tabs {
+  background: var(--bento-nest); border: 1px solid var(--line); box-shadow: none; border-radius: 10px;
+}
+:root[data-palette="bento"] .mn-sub__btn, :root[data-palette="bento"] .mn-tab { border-radius: 8px; }
+:root[data-palette="bento"] .mapbtn { color: var(--text); }
+:root[data-palette="bento"] .btn--primary, :root[data-palette="bento"] .btn--gold { box-shadow: none; border-radius: 10px; }
+:root[data-palette="bento"] .chip.is-on, :root[data-palette="bento"] .chip[aria-pressed="true"] { background: var(--bento-gold); color: #120F0E; border-color: var(--bento-gold); }
+
+/* Home grid: tight, even gaps */
+:root[data-palette="bento"] #homeWidgets { gap: 12px; }
+
+/* Glance hexagons: opaque fill with a 1px hairline (the rim is the wrapper's hex, the tile sits 1px inside it) */
+:root[data-palette="bento"] .glance__li { -webkit-mask: var(--hex-mask) center / 100% 100% no-repeat; mask: var(--hex-mask) center / 100% 100% no-repeat; background: rgba(var(--ov), 0.12); filter: none; }
+:root[data-palette="bento"] .gtile { background: var(--card-a); margin: 1px; width: calc(128 * var(--px) - 2px); height: calc(146 * var(--px) - 2px); }
+:root[data-palette="bento"] .glance__li:has(.gtile:focus-visible) { background: var(--bento-gold); filter: none; }
+:root[data-palette="bento"] .gtile:focus-visible { outline: none; }
+
+/* Hero ("A fresh, clear day"): matte card, gold hairline, solid gold date and ring */
+:root[data-palette="bento"] .overview { background: var(--card-a); border: 1px solid rgba(255, 201, 92, 0.35); box-shadow: none; color: var(--text); }
+:root[data-palette="bento"] .overview::before, :root[data-palette="bento"] .overview::after, :root[data-palette="bento"] .td-card::after { display: none; }
+:root[data-palette="bento"] .datebadge, :root:not([data-theme="light"])[data-palette="bento"] .datebadge { background: var(--bento-gold); color: #120F0E; }
+:root[data-palette="bento"] .datebadge__month { color: #120F0E; }
+:root[data-palette="bento"] .overview__text .eyebrow { color: var(--gold-text); }
+:root[data-palette="bento"] .overview__msg { color: var(--muted); }
+:root[data-palette="bento"] .ring__track { stroke: rgba(var(--ov), 0.12); }
+:root[data-palette="bento"] .ring__bar { stroke: var(--bento-gold); filter: none; }
+:root[data-palette="bento"] .ring__label { color: var(--gold-text); }
+:root[data-palette="bento"] .ov-bar { background: rgba(var(--ov), 0.1); box-shadow: none; }
+:root[data-palette="bento"] .ov-bar > * { background: var(--bento-gold); box-shadow: none; }
+:root[data-palette="bento"] .stat__label { color: var(--muted); }
+:root[data-palette="bento"] .stat__num { color: var(--text); }
+:root[data-palette="bento"] .qa__icon, :root[data-palette="bento"] .td-row__ic { box-shadow: none; }
+/* the hero normally keeps white text on a coloured panel; on Bento's matte card it uses the theme's own text colours */
+:root[data-palette="bento"]:not([data-theme="light"]) .overview, :root[data-palette="bento"]:not([data-theme="light"]) .hero {
+  --text: #F5F2F0; --text-soft: #DDD6D2; --accent-text: #FFC95C; --muted: #9E9591; --faint: #9E9591; --ov: 255, 255, 255; --line: rgba(255, 255, 255, 0.08);
+  --inset: #251E1B; --gold-text: #FFC95C; color: #F5F2F0;
+}
+:root[data-palette="bento"][data-theme="light"] .overview, :root[data-palette="bento"][data-theme="light"] .hero {
+  --text: #1B1614; --text-soft: #3A322E; --accent-text: #8A5F00; --muted: #6B625E; --faint: #6B625E; --ov: 27, 22, 20; --line: rgba(27, 22, 20, 0.10);
+  --inset: #EFEAE6; --gold-text: #8A5F00; color: #1B1614;
+}
+:root[data-palette="bento"][data-theme="light"] .overview { border-color: rgba(201, 145, 30, 0.45); }
+:root[data-palette="bento"] .stat { background: var(--bento-nest); border-color: var(--line); }
+/* glance wrapper hugs its tile, so the hairline hex lines up with it */
+:root[data-palette="bento"] .glance__li { align-self: flex-start; height: max-content; line-height: 0; }
+:root[data-palette="bento"] .gtile { line-height: normal; }
+/* primary and gold buttons keep their solid gold, even when small */
+:root[data-palette="bento"] .btn--primary, :root[data-palette="bento"] .btn--gold { background: var(--grad-accent); color: var(--on-accent); border: 1px solid transparent; }
+:root[data-palette="bento"] .chip-btn { border-radius: 10px; background: var(--bento-nest); border: 1px solid var(--line); box-shadow: none; }
+:root[data-palette="bento"] .orb__btn { box-shadow: 0 0 0 1px rgba(var(--ov), 0.16); }
+:root[data-palette="bento"] .orb__glow { display: none; }
+:root[data-palette="bento"] .orb__scrim { background: rgba(10, 8, 7, 0.6); }

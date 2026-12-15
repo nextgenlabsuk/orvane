@@ -16,6 +16,7 @@ import { initGlance } from './glance.js';
 import { initWeather } from './weather.js';
 import { initAppt } from './appt.js';
 import { initSettingsHub } from './settings.js';
+import { initUiScale } from './uiscale.js';
 import { initDiag } from './diag.js';
 import { initStart } from './start.js';
 import { initWhatsNew } from './whatsnew.js';
@@ -41,6 +42,7 @@ const ready = () => (window.DAYMATE ? Promise.resolve(window.DAYMATE)
 
 ready().then((DM) => {
   try { initDiag(DM); } catch (err) { console.error('[Hivora] Diagnostics failed to start:', err); }
+  try { initUiScale(); } catch (err) { console.error('[Hivora] Display size failed to start:', err); }   // 0.70.0
   try { initTheme(DM); } catch (err) { console.error('[Hivora] Appearance failed to start:', err); }
   try { initLook(DM); } catch (err) { console.error('[Hivora] Personalisation failed to start:', err); }
   try { initDashboard(DM); } catch (err) { console.error('[Hivora] Dashboard failed to start:', err); }

@@ -199,6 +199,8 @@ Before/after screenshots: `docs/audit-2026-12/` (before/after-categories, before
 6. Postal address in the terms; DMCC renewal reminders by January 2027.
 
 ## 17. Final decision
+
+> **Update 15 Dec (section 19):** PR #145 is merged and verified on main: technically READY, business NOT READY.
 - **Technical readiness: READY AFTER FIXES.** Merge 0.68.0, then do the phone checklist. No crashes, layout breaks or calculation errors remain that I could find, and the figures reconcile everywhere.
 - **Business/launch readiness: NOT READY** until the Gemini billing, payments setup and purchase test are done.
 - **Overall: READY AFTER FIXES.** A small private soft launch (10–20 people) is reasonable after the technical fixes plus Gemini billing. Public promotion should wait for payments + domain/email.
@@ -221,3 +223,103 @@ Before/after screenshots: `docs/audit-2026-12/` (before/after-categories, before
 - [ ] Kitchen display (tablet + laptop): meals, Little Helpers, Money PIN all fine.
 - [ ] Sonya's phone: shared bills aren't double-counted (0.67.0) and her view matches.
 - [ ] (Launch) Gemini paid, leaked-password protection on, real purchase test done.
+
+## 19. Post-audit verification (15 Dec, ~11:00)
+
+Luke asked for a final check of 0.68.0 before merging PR #145. **When this check started, PR #145 had already been merged** (main = `1f95159`, "Merge pull request #145"). So this verifies **main as it is now**. Main's files are identical to the tested branch head `2f01491` (`git diff` is empty). No other PRs are open, so nothing can conflict. Nothing was merged, deployed or changed in Supabase during this check.
+
+### 1. Is 0.68.0 safe to merge / keep on main?
+**SAFE TO MERGE.** It's already merged, and nothing in this check suggests reverting it. No regressions were found.
+
+### 2. Full test suite (re-run on main, all 121 files)
+- `node tests/run-all.mjs`: **116/121 passed** first time.
+- The 5 failures, each investigated:
+
+| File | Result | Cause |
+|---|---|---|
+| `ui_regression.js` | FAIL | Sandbox has no network (`cdn.jsdelivr.net` blocked, `ERR_TUNNEL_CONNECTION_FAILED`). Known; passes on GitHub. |
+| `household_ui_test.js` | Timeout under load → **PASS 140/140** re-run | Known load-flaky. |
+| `sharing_income_ui_test.js` | Timeout under load → **PASS** re-run | Known load-flaky. |
+| `money_expenses_ui_test.js` | Timeout waiting for the Expenses tab under load → **PASS** re-run | Load only (the same check passed alone). New to the flaky list. |
+| `display_money_phone_test.js` | Timeout; also failed in the 4-file re-run → **PASS 11/11 three times alone** | Known load-flaky (listed in the status doc). Not a regression: passes every time on its own. |
+
+- **Effective result: 120/121 pass; the 1 remaining is the network-only test.**
+- **Key suites:**
+  - Money: `money_scenarios` 55/55, `money_logic` 168, `money_expenses_ui`, `money_ui`, `money_quickadd`.
+  - Release audit: `release_audit_ui` 15/15 (re-run separately).
+  - Other areas: Household 140/140; `display_ui` 37, `helpers_display` 29; `stage2` (Settings) 54; `release_guard` / `whatsnew` 18 (PWA / version); `widget_grid` 133.
+- No test was changed in this check.
+
+### 3. Remaining failures
+None genuine. Only `ui_regression.js`, which can't run here because there's no network.
+
+### 4. Visual verification
+The Playwright tour was re-run on main:
+- **Coverage:** 137 captures (all screens, light + dark, 320/390/1280, kitchen display day/night/portrait, landing).
+- **Errors:** 0 page errors and 0 sideways scrolling.
+- **Accessibility (axe-core WCAG 2.2 AA):** clean, except the same `#authSwitch` button-name hit on the sign-in sheet when the tour opens it directly. That's a tour artefact (see section 7).
+- **Checked by eye:**
+
+| Item | Light | Dark | Phone | Desktop | Result |
+|---|---|---|---|---|---|
+| Money › Categories (no false "Over budget", "£X is in categories with no budget") | ✓ | ✓ | ✓ 320/390 | ✓ | PASS |
+| Money › Overview Spare "Right on your plan" + plan line | ✓ | ✓ | ✓ | ✓ | PASS |
+| Household tabs at 320px (picked tab in view, fade) | ✓ | – | ✓ | – | PASS (+ test) |
+| Add pay sheet focus / Escape returns focus | – | – | ✓ | – | PASS (test) |
+| Give a star sheet focus | – | – | ✓ | – | PASS (test) |
+| Kitchen display portrait 800×1280 (meal fits) | ✓ | – | – | – | PASS |
+| Income "£1,850.00 in, £321.60 still to come" | ✓ | ✓ | ✓ | ✓ | PASS |
+| Text contrast (display goal, landing eyebrow) | ✓ | ✓ | | | PASS (axe) |
+| Change dates button ≥24px | ✓ | ✓ | ✓ | | PASS (test) |
+
+### 5. Financial calculation verification
+- **Fix M1, Categories:** "Left to spend" = what budgets have left; categories with no budget can't be "Over budget".
+- **Fix M2, Spare after budget:** the plan = pay − budgets − bills outside a budget.
+- **Same figure everywhere:** Money, the Today card (`moneyHeadline`) and the kitchen display (`displayFigures`) all call `spareAfterBudget()` in `money-logic.js`. The Today card passes `today` into `budgetSummary`, but that only sets "days left", not Spare.
+- **Sample household, by hand (matches the screens):**
+  - Plan: £2,171.60 − £750.00 − £1,095.71 = £325.89.
+  - Spare: Left £876.78 − budgets still to spend £550.89 = £325.89 → "Right on your plan".
+  - Spent: £855.00 bills paid + £188.12 logged = £1,043.12.
+  - The Today card shows "£325.89 spare after budget".
+- **Randomised check:** a one-off script, kept outside the repo, generated 20,000 random households (19,930 with a budget) through the real engine. **0 failures** on any of these properties:
+  - `overCount` and `budgetedFree` only count categories with a budget.
+  - A category without a budget is never "over".
+  - plan = pay − budgets − bills outside a budget.
+  - display `in − budget` = phone plan, and display spare = phone spare.
+  - Today card = headline = spare.
+  - **gap from plan = amount over budgets + spending in categories with no budget** (so being exactly on plan always reads as on plan).
+- No Money features or model changes.
+
+### 6. Regressions found
+None.
+
+### 7. Release safety
+- **Version:** 0.68.0 in `app/app.js` and `service-worker.js` (`v0.68.0`); what's-new entry present (3 lines, each under 140 characters); release guard passes.
+- **No new app files**, so the precache list is unchanged (still complete).
+- **Paths:** the `docs/audit-2026-12/*.png` screenshots are outside `/app/` and use sample data only.
+- **Branding:** no Orvane/DAYMATE in added user-facing lines.
+- **Untouched areas:** no auth, sync, mapping, Supabase or edge-function files changed. No migrations in this release.
+- **No secrets, debug code or test data in the app:** the only "secret" text matches are sentences in this report.
+- **`#authSwitch`:** the tour's axe hit is from opening the sign-in sheet by script. In the normal app flow the button has text.
+
+### 8. Design issues for the Themes & design chat (still present, not fixed here)
+1. **Desktop:** the floating Ask AI / + buttons sit over the Home hexagon tiles (Overdue tile at 1280px).
+2. **Landing:** the phone picture shows the old Home (Alex, 8 Dec, pre-Hive).
+3. **Home task counts:** "1 Tasks left today" (tile) vs "1 task today · 1 overdue" (Today card) vs "2 tasks to go / 2 Remaining" (hero).
+4. **Wellbeing:** the water glasses wrap 7 + 1 on a 390px phone.
+
+### 9. Still outstanding (unchanged)
+- **Technical, needs Luke's approval (not prepared):**
+  - B1: RLS `auth_rls_initplan` performance migration.
+  - Migration 032 not applied live (another chat's).
+  - "Early preview" label.
+  - Daily overview default.
+- **Business launch blockers:**
+  1. Gemini paid billing (£25 Prepay).
+  2. RevenueCat annual product.
+  3. Stripe descriptor ORVANE → Hivora.
+  4. A real purchase test on a fresh account.
+  5. Leaked-password protection on.
+  6. Domain + Resend.
+
+**Technical readiness: READY** (0.68.0 verified on main). **Business readiness: NOT READY** until the items above are done.

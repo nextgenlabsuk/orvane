@@ -3046,11 +3046,11 @@ html[data-ui-lt340] .qa-grid { grid-template-columns: 1fr; }
 :root[data-palette="bento"] .chip.is-on, :root[data-palette="bento"] .chip[aria-pressed="true"] { background: var(--bento-gold); color: #120F0E; border-color: var(--bento-gold); }
 
 /* Home grid: tight, even gaps */
-:root[data-palette="bento"] #homeWidgets { gap: 12px; }
+:root[data-palette="bento"] #homeWidgets { gap: calc(12 * var(--spx)); }
 
 /* Glance hexagons: opaque fill with a 1px hairline (the rim is the wrapper's hex, the tile sits 1px inside it) */
 :root[data-palette="bento"] .glance__li { -webkit-mask: var(--hex-mask) center / 100% 100% no-repeat; mask: var(--hex-mask) center / 100% 100% no-repeat; background: rgba(var(--ov), 0.12); filter: none; }
-:root[data-palette="bento"] .gtile { background: var(--card-a); margin: 1px; width: calc(128 * var(--px) - 2px); height: calc(146 * var(--px) - 2px); }
+:root[data-palette="bento"] .gtile { background: var(--card-a); margin: calc(1 * var(--px)); width: calc(126 * var(--px)); height: calc(144 * var(--px)); }
 :root[data-palette="bento"] .glance__li:has(.gtile:focus-visible) { background: var(--bento-gold); filter: none; }
 :root[data-palette="bento"] .gtile:focus-visible { outline: none; }
 

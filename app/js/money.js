@@ -124,7 +124,7 @@ export function initMoney(DM) {
         <small>${neg ? 'Short after budget' : 'Spare after budget'}</small>
         <strong class="mn-hero__big">${P(sp.pence)}</strong>
         <p class="mn-hero__day">Left ${P(o.left)} − budget still to spend ${P(sp.toCome)}</p>
-        ${planLine(sp.pence - sp.planned, sp.planned, `Plan: pay ${P(o.incomeTotal)} − budget ${P(sp.budget)}`)}
+        ${planLine(sp.pence - sp.planned, sp.planned, `Plan: pay ${P(o.incomeTotal)} − budgets ${P(sp.budget)}${sp.billsOutside ? ` − bills outside a budget ${P(sp.billsOutside)}` : ''}`)}
         ${sp.payToCome > 0 ? `<p class="fine mn-hero__tocome">Includes ${P(sp.payToCome)} of pay that hasn’t come in yet.</p>` : ''}
         ${!sp.logged && sp.toCome > 0 ? `<div class="mn-hero__warn"><p>No spending logged this month, so all ${P(sp.toCome)} of your budget still counts as to spend. Log your shops to make this accurate.</p><button type="button" class="btn btn--sm" data-action="mn-spend-new">${icon('plus')} Add spending</button></div>` : ''}
       </div>`;
@@ -251,9 +251,10 @@ export function initMoney(DM) {
 
   function incomeHtml() {
     const items = Store.state.household, inc = items.filter((i) => i.kind === 'income').sort((a, b) => a.title.localeCompare(b.title));
-    const r = range(), month_ = incomeInRange(items, r.from, r.to), total = month_.reduce((n, p) => n + p.pence, 0);
+    const r = range(), month_ = incomeInRange(items, r.from, r.to);
     return `${monthNav()}
-      <div class="card mn-sum"><div class="mn-sum__grid"><div><small>Expected in ${esc(pName())}</small><strong>${esc(formatPence(total))}</strong></div><div><small>Payments</small><strong>${month_.length}</strong></div></div></div>
+      ${(() => { const o = monthOverview(items, [], new Map(), month, false, pay(), todayStr());   // 0.68.0: same in / still to come as Overview
+        return `<div class="card mn-sum"><div class="mn-sum__grid"><div><small>Pay in ${esc(pName())}</small><strong>${esc(formatPence(o.incomeTotal))}</strong></div><div><small>Payments</small><strong>${o.incomeCount}</strong></div></div>${o.incomeTotal ? `<p class="fine mn-sum__note">${esc(inSub(o))}</p>` : ''}</div>`; })()}
       <div class="mn-actions"><button type="button" class="btn btn--primary" data-action="mn-income-new">${icon('plus')} Add pay</button></div>
       ${inc.length ? `<section class="section mn-sec--pay"><div class="section__head"><h2>Your pay<span class="hh-count">${inc.length}</span></h2></div><ul class="hh-list">${inc.map((i) => `<li class="mn-row" data-id="${esc(i.id)}"><button type="button" class="mn-row__main" data-action="mn-income-edit" aria-label="Edit ${esc(i.title)}"><span class="mn-row__title">${esc(i.title)}${sharedDot(i)}</span><span class="mn-row__meta">${esc(freqLabel(i.freq))} · from ${esc(niceDate(i.date))}</span></button><span class="mn-amt mn-amt--static mn-amt--in">+${esc(formatPence(i.pence))}</span></li>`).join('')}</ul></section>`
         : `<div class="empty mn-sec--pay"><div class="empty__art">${icon('wallet')}</div><h3>No pay added yet</h3><p>Add your wages, benefits or any money that comes in. Hivora works out when it lands each month.</p></div>`}
@@ -315,8 +316,8 @@ export function initMoney(DM) {
       <div class="card mn-sum"><div class="mn-sum__grid${noBudget ? '' : ' mn-sum__grid--3'}">
         <div><small>Spent</small><strong class="mn-gold">${esc(formatPence(b.totalSpent))}</strong></div>
         ${noBudget ? '' : `<div><small>Still due</small><strong>${esc(formatPence(b.totalDue))}</strong></div>`}
-        <div><small>${noBudget ? 'Budget' : b.free >= 0 ? 'Left to spend' : 'Over budget'}</small><strong${!noBudget && b.free < 0 ? ' class="is-neg"' : ''}>${noBudget ? 'Not set' : P(b.free)}</strong></div></div>
-        <p class="fine">${noBudget ? 'Open a category below to set a monthly budget.' : `Budget ${esc(formatPence(b.totalLimit))}. Left to spend is after the bills still due this month.`} Spent = bills paid + spending you logged.</p></div>
+        <div><small>${noBudget ? 'Budget' : b.budgetedFree >= 0 ? 'Left to spend' : 'Over budget'}</small><strong${!noBudget && b.budgetedFree < 0 ? ' class="is-neg"' : ''}>${noBudget ? 'Not set' : P(b.budgetedFree)}</strong></div></div>
+        <p class="fine">${noBudget ? 'Open a category below to set a monthly budget.' : `Budgets ${esc(formatPence(b.totalLimit))}. Left to spend is what your budgets have left after the bills still due in them.${b.unbudgeted ? ` ${esc(formatPence(b.unbudgeted))} is in categories with no budget.` : ''}`} Spent = bills paid + spending you logged.</p></div>
       ${chartHtml(b, br)}
       <section class="section mn-sec--cats"><div class="section__head"><h2>Spending by category</h2><span class="mn-count">${BUDGET_CATS.length} categories</span></div><ul class="mn-cats">${br.rows.map(row).join('')}</ul></section>
       <div class="mn-actions"><button type="button" class="btn btn--primary" data-action="mn-spend-new">${icon('plus')} Add spending</button></div>

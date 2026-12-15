@@ -110,6 +110,24 @@ ok('G: refunds aren’t supported yet: a negative amount is refused, never count
   M.setMoneyOwner('');
   ok('partner: account not known yet: works as before (nothing lost while signing in)', M.inheritAmounts([e1, e2, s1], M.amountMap(items)).has('s1'));
 }
+/* ---------- 0.68.0 release audit: budgets vs bills that have no budget ---------- */
+{
+  const base = [pay('wage', 200000, '2026-12-01'), amt('rent', 60000, { bc: 'home' }), bud('food', 30000)];
+  const rem = [bill('rent', 'Rent', '2026-12-03', { done: true })];
+  const x = all([...base, spend('s', 'food', 12500, '2026-12-05')], rem);
+  ok('audit M1: rent with no budget is not "over budget": budgets have £175 left', x.b.budgetedFree === 17500 && x.b.overCount === 0 && x.b.free < 0, J({ bf: x.b.budgetedFree, all: x.b.free }));
+  ok('audit M1: …and the £600 rent sits in a category with no budget', x.b.unbudgeted === 60000 && x.b.unbudgetedBills === 60000, J({ u: x.b.unbudgeted, ub: x.b.unbudgetedBills }));
+  const on = all(base, rem);
+  ok('audit M2: on budget = on plan (plan takes off rent outside a budget too)', on.sp.planned === 200000 - 30000 - 60000 && on.sp.pence === on.sp.planned, J(on.sp));
+  const over = all([...base, spend('s', 'food', 35000, '2026-12-05')], rem);
+  ok('audit M2: overspending food by £50 shows £50 below plan', over.sp.planned - over.sp.pence === 5000, over.sp.planned - over.sp.pence);
+  const extra = all([...base, spend('o', 'other', 2000, '2026-12-05')], rem);
+  ok('audit M2: £20 spent where there is no budget shows £20 below plan', extra.sp.planned - extra.sp.pence === 2000);
+  ok('audit M2: kitchen display plan (in − budget) = phone plan', on.d.in - on.d.budget === on.sp.planned && over.d.in - over.d.budget === over.sp.planned);
+  const sample = all([pay('w', 185000, '2026-12-14'), pay('c', 32160, '2026-12-25'), amt('r', 69500, { bc: 'home' }), amt('n', 1099, { bc: 'fun' }), bud('food', 45000), bud('fun', 8000)],
+    [bill('r', 'Rent', '2026-12-14', { done: true }), bill('n', 'Netflix', '2026-12-17')]);
+  ok('audit M2: a bill inside a budget (Netflix in Fun) is not counted again in the plan', sample.sp.billsOutside === 69500 && sample.sp.planned === 217160 - 53000 - 69500, J(sample.sp));
+}
 /* ---------- L: missing data ---------- */
 {
   const x = all([], []);

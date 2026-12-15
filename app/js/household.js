@@ -151,6 +151,13 @@ export function initHousehold(DM) {
     const focused = panel && panel.contains(document.activeElement) ? document.activeElement : null;
     const sel = focused && 'selectionStart' in focused ? [focused.selectionStart, focused.selectionEnd] : null;
     host.innerHTML = `${tabs()}<div class="hh" data-tab="${tab}">${body}</div>`;
+    // 0.68.0: on narrow phones the tab strip scrolls; keep the picked tab in view and mark which edges have more tabs.
+    const strip = host.querySelector('.hh-tabs'), on = strip && strip.querySelector('.hh-tab.is-on');
+    if (strip) {
+      const edges = () => { strip.classList.toggle('has-more-r', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2); strip.classList.toggle('has-more-l', strip.scrollLeft > 2); };
+      if (on && (on.offsetLeft < strip.scrollLeft || on.offsetLeft + on.offsetWidth > strip.scrollLeft + strip.clientWidth)) strip.scrollLeft = Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2);
+      edges(); strip.addEventListener('scroll', edges, { passive: true });
+    }
     const spot = host.querySelector('#hhShopHost');
     if (panel) {
       if (spot && !Modal.isOpen('m-shopping')) {

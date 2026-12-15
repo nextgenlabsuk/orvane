@@ -44,7 +44,7 @@
   const APP = {
     name: 'Hivora',
     tagline: 'Your Life, Better Organised.',
-    version: '0.67.0',
+    version: '0.68.0',
     stage: 3,
     storageKey: 'daymate:v1',          // anonymous / signed-out data (unchanged from Part 1)
     userKeyPrefix: 'daymate:u:',       // per-user cache once signed in
@@ -883,6 +883,14 @@
       document.body.classList.add('is-locked');
       requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('is-open')));
       if (opts.focus) setTimeout(() => { const f = $(opts.focus, el); if (f) f.focus({ preventScroll: true }); }, 80);
+      // 0.68.0 (release audit): if nothing inside the sheet has focus once it's open (e.g. Add pay, Give a star), move focus to
+      // the sheet itself, so keyboard and screen-reader users aren't left on the page behind it. No on-screen keyboard pops up.
+      setTimeout(() => {
+        if (el.hidden || el.contains(document.activeElement)) return;
+        const sheet = $('.sheet', el) || el;
+        if (!sheet.hasAttribute('tabindex')) sheet.setAttribute('tabindex', '-1');
+        sheet.focus({ preventScroll: true });
+      }, 160);
       return el;
     }
 

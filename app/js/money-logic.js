@@ -180,13 +180,14 @@ export const spendInRange = (items, from, to) => uniqueById(items).filter((i) =>
  *  items = what makes up the category (spending, paid bills, bills due), by date; perDay = free spread over the days left
  *  (only when `today` is inside the month, and not for Bills). */
 export function budgetSummary(items, reminders, amounts, ym, payDay = 1, today = '') {
-  const limits = budgetMap(items), spent = {}, due = {}, list = {}, p = periodFor(ym, payDay);
-  for (const [k] of BUDGET_CATS) { spent[k] = 0; due[k] = 0; list[k] = []; }
+  const limits = budgetMap(items), spent = {}, due = {}, billed = {}, list = {}, p = periodFor(ym, payDay);
+  for (const [k] of BUDGET_CATS) { spent[k] = 0; due[k] = 0; billed[k] = 0; list[k] = []; }
   for (const e of spendInRange(items, p.from, p.to)) { const k = e.cat in spent ? e.cat : 'other'; spent[k] += e.pence; list[k].push({ type: 'spend', id: e.id, title: e.title, date: e.date, pence: e.pence }); }
   for (const x of billsInRange(reminders, p.from, p.to)) {
     const a = amounts && amounts.get(x.bill.id); if (!a) continue;
     const k = cleanBillCat(a.bc), paid = !!x.backfill || (!x.projected && !!x.bill.done);
     if (paid) spent[k] += a.pence; else due[k] += a.pence;
+    billed[k] += a.pence;
     list[k].push({ type: paid ? 'paid' : 'due', id: x.bill.id, title: x.bill.title, date: x.date, pence: a.pence });
   }
   const inMonth = !!today && today >= p.from && today <= p.to, daysLeft = inMonth ? daysBetween(today, p.to) + 1 : 0;
@@ -203,7 +204,12 @@ export function budgetSummary(items, reminders, amounts, ym, payDay = 1, today =
   const totalLimit = rows.reduce((n, r) => n + r.limit, 0), totalSpent = rows.reduce((n, r) => n + r.spent, 0), totalDue = rows.reduce((n, r) => n + r.due, 0);
   // 0.55.0: budget still to use = what each category can still spend (never below 0), for "Spare after budget" on the Overview
   const toCome = rows.reduce((n, r) => n + (r.limit && r.free > 0 ? r.free : 0), 0);
-  return { rows, totalLimit, totalSpent, totalDue, left: totalLimit - totalSpent, free: totalLimit - totalSpent - totalDue, daysLeft, toCome };
+  // 0.68.0: totals for the categories that HAVE a budget, so rent or bills with no budget never show as "over budget".
+  const withB = rows.filter((r) => r.limit), noB = rows.filter((r) => !r.limit);
+  const budgetedFree = withB.reduce((n, r) => n + r.free, 0), budgetedSpent = withB.reduce((n, r) => n + r.spent, 0), budgetedDue = withB.reduce((n, r) => n + r.due, 0);
+  const unbudgeted = noB.reduce((n, r) => n + r.spent + r.due, 0), unbudgetedBills = noB.reduce((n, r) => n + billed[r.cat], 0);
+  return { rows, totalLimit, totalSpent, totalDue, left: totalLimit - totalSpent, free: totalLimit - totalSpent - totalDue, daysLeft, toCome,
+    budgetedFree, budgetedSpent, budgetedDue, unbudgeted, unbudgetedBills, overCount: withB.filter((r) => r.free < 0).length };
 }
 
 /* ---------------- 0.66.0: Expenses › Categories / Transactions (built on budgetSummary, no new sums) ---------------- */
@@ -425,7 +431,9 @@ export function directDebitsDue(reminders, amounts, today, theirs = () => false,
  *  kitchen display. Null when no budget is set. It counts all pay expected in the month, including pay still to come. */
 export function spareAfterBudget(o, b) {
   if (!o || !b || !b.totalLimit) return null;
-  return { pence: o.left - b.toCome, toCome: b.toCome, budget: b.totalLimit, planned: o.incomeTotal - b.totalLimit, logged: o.spending > 0, payToCome: o.incomeToCome || 0 };
+  // 0.68.0: the plan takes off the bills that sit outside any budget too (rent, council tax…), so being "below plan" only
+  // ever means overspending a budget or spending in a category with no budget, never just having bills.
+  return { pence: o.left - b.toCome, toCome: b.toCome, budget: b.totalLimit, planned: o.incomeTotal - b.totalLimit - (b.unbudgetedBills || 0), billsOutside: b.unbudgetedBills || 0, logged: o.spending > 0, payToCome: o.incomeToCome || 0 };
 }
 /** The figure Money leads with for the month you're in today:
  *  'spare' (Premium with a budget) > 'safe' (any pay added: pay received so far − bills up to payday − spending)
@@ -449,6 +457,8 @@ export function displayFigures(items, reminders, amounts, today, payDay = 1, wit
   const o = monthOverview(items, reminders, amounts, ym, withSpending, payDay);
   const sp = withSpending ? spareAfterBudget(o, budgetSummary(items, reminders, amounts, ym, payDay)) : null;
   const out = { from: p.from, to: p.to, in: o.incomeTotal, bills: o.bills, spending: o.spending, left: withSpending ? o.left : o.leftAfterBills };
-  if (sp) { out.spare = sp.pence; out.toCome = sp.toCome; out.budget = sp.budget; }   // 0.59.0: budget, for Planned spare
+  // 0.59.0: budget, for Planned spare. 0.68.0: the display works the plan out as in − budget, so `budget` here is everything
+  // planned out (budgets + bills outside a budget); same plan as the phone, no database change.
+  if (sp) { out.spare = sp.pence; out.toCome = sp.toCome; out.budget = sp.budget + sp.billsOutside; }
   return out;
 }

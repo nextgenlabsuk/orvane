@@ -454,3 +454,11 @@ html[data-kd-size="l"] .kd-meals--live .kd-meal.is-past:not(.is-focus) { display
 .kd-lh__job.is-done { border-color: transparent; background: var(--chip); color: var(--muted); }
 .kd-lh__job.is-done .kd-lh__jt { text-decoration: line-through; }
 .kd-lh__job:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- 0.68.0: release audit fixes ---------- */
+/* A long dish name pushed the meal card past its column on portrait screens */
+.kd-meal { min-width: 0; max-width: 100%; }
+.kd-meal__dish, .kd-meal__note { overflow-wrap: anywhere; }
+/* Goal line on coloured (e.g. pink) rows was below 4.5:1 contrast */
+.kd-lh__goal { color: var(--text); opacity: 0.78; }
+.kd-lh.is-done .kd-lh__goal { color: var(--text); opacity: 1; }   /* 0.68.0: gold on white was 2.4:1 */

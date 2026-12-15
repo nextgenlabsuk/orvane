@@ -17,6 +17,7 @@ import { NOTES } from './whatsnew.js';
 import { admin, checkAdmin, loadStats, adminHtml } from './admin.js';
 import { feedbackLinks } from './feedbackfoot.js';
 import { navSettingsHtml, navName } from './navmenu.js';
+import { read as uiRead, save as uiSave, apply as uiApply, summary as uiSummary, TEXT_SIZES, MIN as UI_MIN, MAX as UI_MAX, STEP as UI_STEP, DEFAULTS as UI_DEFAULTS, isDefault as uiIsDefault, effectiveSize as uiEffective } from './uiscale.js';
 
 const FAQ = [
   ['Is my data private?', 'Your planner is saved on your device and, when you sign in, to your private account. Only you can read it. Hivora AI sends your message and your upcoming planner items to Google Gemini to answer; nothing is sent until you press Send.'],
@@ -36,6 +37,7 @@ export function initSettingsHub(DM) {
     notifications: { title: 'Notifications', icon: 'bell', desc: 'Alerts, reminder times, morning summary' },
     ai:            { title: 'AI & Weather', icon: 'sparkles', desc: 'Hivora AI, memory, and your location and weather' },
     appearance:    { title: 'Personalisation', icon: 'image', desc: 'Themes, colours, backgrounds and your Home dashboard' },
+    display:       { title: 'Display & Accessibility', icon: 'sliders', desc: 'Display size, text size and compact mode, on this device' },
     navigation:    { title: 'Navigation', icon: 'device', desc: 'How you move between pages on your phone' },
     privacy:       { title: 'Privacy & Data', icon: 'shield', desc: 'Analytics, permissions, backup, sync and erasing data' },
     help:          { title: 'Help & About', icon: 'info', desc: 'FAQs, contact, version and what’s new' },
@@ -61,6 +63,9 @@ export function initSettingsHub(DM) {
     ['appearance', 'Background', 'background wallpaper clouds mountains ocean forest aurora sunset plain'],
     ['appearance', 'Home screen widgets', 'home dashboard widgets weather schedule shopping show hide add remove reorder layout edit customise'],
     ['appearance', 'Page layouts', 'page layout planner money wellbeing household rearrange reorder move resize hide customise reset'],
+    ['display', 'Display size', 'display size zoom bigger smaller scale accessibility eyesight large'],
+    ['display', 'Text size', 'text size font bigger larger smaller extra large accessibility read'],
+    ['display', 'Compact mode', 'compact dense spacing whitespace tighter density'],
     ['navigation', 'Navigation style', 'navigation menu orb hamburger bottom bar pages move switch swipe drawer sidebar'],
     ['appearance', 'Reset customisation', 'reset default theme layout restore personalisation'],
     ['privacy', 'Usage analytics', 'analytics privacy tracking consent'],
@@ -97,7 +102,30 @@ export function initSettingsHub(DM) {
   try { if (navigator.permissions && navigator.permissions.query) navigator.permissions.query({ name: 'geolocation' }).then((r) => { locPerm = r.state === 'granted' ? 'Allowed' : r.state === 'denied' ? 'Blocked in your phone settings' : 'Asked when you use it'; r.onchange = () => { locPerm = r.state === 'granted' ? 'Allowed' : r.state === 'denied' ? 'Blocked in your phone settings' : 'Asked when you use it'; draw(); }; draw(); }).catch(() => {}); } catch (_) { /* not supported */ }
 
   /* ---------- the pages ---------- */
+  /* 0.70.0: on a narrow phone the biggest display sizes are capped so the layout still fits (js/uiscale.js effectiveSize) */
+  const capLine = (size) => { const e = Math.floor(uiEffective(size, window.innerWidth)); return e < size ? `This screen is narrow, so Hivora uses ${e}% here to keep everything on screen. Text size still applies.` : ''; };
   const content = {
+    /* 0.70.0: Display & Accessibility (per device, free, no account). The slider previews live (input) and saves on release (change). */
+    display() {
+      const c = uiRead();
+      return `<div class="ds">
+        <div class="card ds-preview" aria-hidden="true"><small class="ds-preview__k">Preview</small><strong>Tuesday 15 December</strong><p>This is how text, cards and buttons look across Hivora.</p><span class="btn btn--primary btn--sm">A button</span></div>
+        <h3 class="group-title">Display size</h3>
+        <div class="card ds-size">
+          <div class="ds-size__top"><label for="dsSize">Make everything bigger or smaller</label><output id="dsSizeOut" for="dsSize">${c.size}%</output></div>
+          <div class="ds-size__row"><span class="ds-a ds-a--s" aria-hidden="true">A</span><input type="range" class="ds-range" id="dsSize" min="${UI_MIN}" max="${UI_MAX}" step="${UI_STEP}" value="${c.size}" aria-valuetext="${c.size}%"><span class="ds-a ds-a--l" aria-hidden="true">A</span></div>
+          <p class="fine">Text, buttons, cards and spacing all change together, like Display Zoom on iPhone. Default is 100%.</p>
+          <p class="fine ds-cap" id="dsCap" role="status">${capLine(c.size)}</p>
+          <button type="button" class="btn btn--ghost btn--sm ds-reset" data-action="ds-reset"${uiIsDefault(c) ? ' disabled' : ''}>Reset to default</button>
+        </div>
+        <h3 class="group-title">Text size</h3>
+        <div class="ds-seg" role="radiogroup" aria-label="Text size">${TEXT_SIZES.map(([k, label]) => `<button type="button" class="ds-seg__b ds-seg__b--${k}${c.text === k ? ' is-on' : ''}" role="radio" aria-checked="${c.text === k}" data-action="ds-text" data-v="${k}"><span class="ds-seg__a" aria-hidden="true">Aa</span>${esc(label)}</button>`).join('')}</div>
+        <p class="fine">Only the text, on top of the display size.</p>
+        <h3 class="group-title">Layout</h3>
+        <div class="rows">${sw({ action: 'ds-compact', icon: 'list', title: 'Compact mode', sub: 'Less space between cards and items. Buttons stay easy to tap.', on: c.compact })}</div>
+        <p class="fine">Saved on this device only, so your phone and a tablet can differ. Works offline and without an account. Your browser’s own zoom still works too.</p>
+      </div>`;
+    },
     displays() { return '<div id="displaysPage"><p class="fine" role="status">Checking…</p></div>'; },
     account(info) {
       const name = Store.state.settings.name; const email = Account.user ? Account.user.email : '';
@@ -217,6 +245,7 @@ export function initSettingsHub(DM) {
     if (key === 'appearance') return lookSummary(DM);
     if (key === 'notifications') return notify().push ? 'On' : 'Off';
     if (key === 'navigation') return navName(DM);
+    if (key === 'display') return uiSummary(uiRead());
     return '';
   }
   function searchResults() {
@@ -264,7 +293,7 @@ export function initSettingsHub(DM) {
         ${row({ href: '#/notifications', icon: 'bell', tint: 'red', title: 'Notification centre', badge: info.unread ? String(info.unread) : '' })}
         ${Account.user ? row({ href: '#/more/displays', icon: 'device', tint: 'blue', title: 'Paired displays', valueId: 'displaysCount', value: ' ' }) : ''}`)}
 
-      ${group('Preferences', `${pageRow('appearance', { tint: 'blue' })}${pageRow('navigation', { tint: 'blue' })}${pageRow('notifications', { tint: 'orange' })}${pageRow('ai', { tint: 'cyan', icon: 'sun' })}`)}
+      ${group('Preferences', `${pageRow('appearance', { tint: 'blue' })}${pageRow('display', { tint: 'violet' })}${pageRow('navigation', { tint: 'blue' })}${pageRow('notifications', { tint: 'orange' })}${pageRow('ai', { tint: 'cyan', icon: 'sun' })}`)}
 
       ${group('App settings', `${pageRow('privacy', { tint: 'grey' })}${pageRow('help', { tint: 'grey' })}
         ${info.standalone ? '' : row({ action: 'install-app', icon: 'device', tint: 'blue', title: 'Install Hivora', chev: false })}
@@ -308,13 +337,25 @@ export function initSettingsHub(DM) {
   document.addEventListener('input', (e) => {
     if (e.target && e.target.id === 'hubSearch') { hub.q = e.target.value; hub.focus = true; const r = document.getElementById('hubResults'); if (r) r.innerHTML = searchResults(); }
   });
+  // 0.70.0: display size slider: live while dragging (nothing re-rendered, so the drag isn't lost), saved on release
+  document.addEventListener('input', (e) => {
+    if (!e.target || e.target.id !== 'dsSize') return;
+    const v = Number(e.target.value); uiApply({ ...uiRead(), size: v });
+    const o = document.getElementById('dsSizeOut'); if (o) o.textContent = `${v}%`; e.target.setAttribute('aria-valuetext', `${v}%`);
+    const cap = document.getElementById('dsCap'); if (cap) cap.textContent = capLine(v);
+  });
   document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'dsSize') { const c = uiSave({ ...uiRead(), size: Number(e.target.value) }); const r = document.querySelector('.ds-reset'); if (r) r.disabled = uiIsDefault(c); return; }
     if (e.target && e.target.id === 'acctName') { Store.setSettings({ name: DM.helpers.cleanText(e.target.value, 30) }); DM.UI.toast('Name saved'); hub.keep = true; draw(); }
   });
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-action="toggle-analytics"]')) setTimeout(() => { hub.keep = true; draw(); }, 50); });
 
   DM.registerActions({
     'admin-refresh': () => loadStats(redraw),
+    /* 0.70.0 Display & Accessibility */
+    'ds-text': (el) => { uiSave({ ...uiRead(), text: el.dataset.v }); hub.keep = true; draw(); const b = document.querySelector(`.ds-seg__b--${el.dataset.v}`); if (b) b.focus(); },
+    'ds-compact': () => { const c = uiRead(); uiSave({ ...c, compact: !c.compact }); hub.keep = true; draw(); const b = document.querySelector('[data-action="ds-compact"]'); if (b) b.focus(); },
+    'ds-reset': () => { uiSave(UI_DEFAULTS); hub.keep = true; draw(); DM.UI.toast('Display back to the default size'); const r = document.getElementById('dsSize'); if (r) r.focus(); },
     'hub-back': () => { if (window.history.length > 1) window.history.back(); else go(''); },
     'hub-theme': (el) => { setThemePref(el.dataset.v); hub.keep = true; draw(); },
     'hub-pref': (el) => { const k = el.dataset.k; if (k) setPref(k, !getPref(k)); },

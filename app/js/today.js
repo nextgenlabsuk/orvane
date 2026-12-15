@@ -5,13 +5,14 @@
    the time Hivora was last opened or last went to the background on this phone.
    ========================================================================== */
 import { todayBrief, shortDay, ymdOf } from './today-logic.js';
-import { payCfg } from './money-logic.js';
+import { payCfg, setMoneyOwner } from './money-logic.js';
 import { readP } from './look.js';
 import { getPref, setPref } from './prefs.js';
 
 export function makeToday(DM) {
   const { Store, Entitlements, Account } = DM;
   const { esc, icon } = DM.helpers;
+  setMoneyOwner(() => (Account && Account.user && Account.user.id) || '');   // same as Money (0.67.0)
 
   let since = typeof getPref('todaySeen') === 'string' ? getPref('todaySeen') : '';
   const mark = () => setPref('todaySeen', new Date().toISOString());

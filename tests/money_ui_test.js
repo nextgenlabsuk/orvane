@@ -10,6 +10,11 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   await new Promise((r) => server.listen(0, r)); const base = `http://localhost:${server.address().port}/`;
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  // 0.67.0: these checks put bills a few days either side of today, so they only work mid-month. Pin the page's date
+  // (on top of run-all's 2 Dec clock, if it's there) so they pass or fail on the code, not on the calendar.
+  await ctx.addInitScript((when) => { const Base = window.Date, off = new Base(when).getTime() - Base.now();
+    class D extends Base { constructor(...a) { if (a.length) super(...a); else super(Base.now() + off); } static now() { return Base.now() + off; } }
+    D.__orvaneFrozen = true; window.Date = D; }, '2026-12-10T12:00:00');
   await ctx.route(/supabase\.co|jsdelivr|googletagmanager|googlesyndication/, (r) => r.abort());
   await ctx.route(/open-meteo|postcodes\.io/, (r) => r.abort());
   await ctx.addInitScript(() => { try { localStorage.setItem('daymate:consent', JSON.stringify({ analytics: false })); localStorage.setItem('daymate:theme', 'dark'); } catch (_) {} });

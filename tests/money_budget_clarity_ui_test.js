@@ -22,19 +22,21 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
     window.location.hash = '#/money';
     return { left: last - Number(t.slice(8, 10)) + 1 };
   });
-  await page.waitForSelector('[data-action="mn-tab"][data-tab="budget"]', { timeout: 60000 }); await page.click('[data-action="mn-tab"][data-tab="budget"]'); await page.waitForTimeout(400);
+  await page.waitForSelector('[data-action="mn-tab"][data-tab="expenses"]', { timeout: 60000 }); await page.click('[data-action="mn-tab"][data-tab="expenses"]').then(() => page.click('[data-action="mn-tab"][data-tab="budget"]')); await page.waitForTimeout(400);
   const tr = await page.textContent('.mn-cat[data-cat="transport"]');
-  ok('transport shows spent of budget', /£81\.01 \/ £245\.00/.test(tr), tr);
+  ok('transport shows what was spent', /£81\.01/.test(tr), tr);
   ok('transport shows Halfords still due and what is free', /£58\.56 still due · £105\.43 free/.test(tr), tr);
   ok('bar has a lighter "due" part', !!(await page.$('.mn-cat[data-cat="transport"] .mn-bar__due')));
   ok('per-day figure for the days left', new RegExp(`a day for ${day.left} day`).test(tr), tr);
   ok('summary shows Still due and Left to spend', /Still due[\s\S]*£58\.56[\s\S]*Left to spend[\s\S]*£505\.43/.test(await page.textContent('.mn-sum')), await page.textContent('.mn-sum'));
-  ok('items are tucked away until tapped', !(await page.isVisible('.mn-cat[data-cat="transport"] .mn-in')));
-  await page.click('.mn-cat[data-cat="transport"] summary'); await page.waitForTimeout(200);
-  const its = await page.$$eval('.mn-cat[data-cat="transport"] .mn-in', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
-  ok('What’s in it lists fuel, the paid bill and the due bill', its.length === 3 && /Fuel/.test(its.join()) && /Go Skippy.*bill paid/.test(its.join()) && /Halfords.*due/.test(its.join()), JSON.stringify(its));
-  await page.click('.mn-cat[data-cat="transport"] [data-action="mn-budget"]'); await page.waitForSelector('#m-budget.is-open');
-  ok('tapping the category still opens its budget', /Transport budget/.test(await page.textContent('#mnBdTitle')));
+  // 0.66.0: the category opens its transactions: fuel and the paid bill, with the due bill under Still due
+  await page.click('.mn-cat[data-cat="transport"] [data-action="mn-cat-open"]'); await page.waitForTimeout(300);
+  const its = await page.$$eval('.mn-sec--spend .mn-tx', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+  const due = await page.$$eval('.mn-sec--txdue .mn-tx', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+  ok('Transport transactions: fuel and the paid bill; Halfords still due', its.length === 2 && /Fuel/.test(its.join()) && /Go Skippy.*Bill/.test(its.join()) && due.length === 1 && /Halfords/.test(due[0]), JSON.stringify([its, due]));
+  ok('the category card shows spent of budget', /£81\.01 spent of £245\.00/.test(await page.textContent('.mn-txcat')), await page.textContent('.mn-txcat'));
+  await page.click('.mn-txcat [data-action="mn-budget"]'); await page.waitForSelector('#m-budget.is-open');
+  ok('Edit budget opens its budget', /Transport budget/.test(await page.textContent('#mnBdTitle')));
   // 0.55.0: Overview shows Spare after budget (Left minus what the budgets can still spend)
   await page.evaluate(() => DAYMATE.Modal.close('m-budget')); await page.waitForTimeout(300);
   await page.click('[data-action="mn-tab"][data-tab="overview"]'); await page.waitForTimeout(400);

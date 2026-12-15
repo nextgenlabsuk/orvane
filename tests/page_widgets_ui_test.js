@@ -56,11 +56,12 @@ const pick = async (p, key, id) => { const sel = `${H(key)} [data-wid="${id}"] .
     }
     // each Money tab has its own layout
     for (const t of ['income', 'bills']) {
-      await page.click(`.mn-tab[data-tab="${t}"]`); await wait(page, 400);
+      if (t === 'bills') await page.click('.mn-tab[data-tab="expenses"]');
+      await page.click(`[data-action="mn-tab"][data-tab="${t}"]`); await wait(page, 400);
       const ids = await order(page, `money-${t}`);
       ok(`money ${t} tab is its own rearrangeable page (${ids.join(', ')})`, ids.length >= 1 && (await overlaps(page, `money-${t}`)) === 0, ids.join());
     }
-    await page.click('.mn-tab[data-tab="budget"]'); await wait(page, 400);
+    await page.click('[data-action="mn-tab"][data-tab="budget"]'); await wait(page, 400);
     ok('money budget tab: the Premium lock card is left as it is (nothing to rearrange)', await page.evaluate(() => !!document.querySelector('.mn-lock') && !document.querySelector('[data-pw="money-budget"]')));
     ok('no page errors while visiting every page', errors.length === 0, errors.join(' | '));
     await ctx.close();
@@ -118,7 +119,7 @@ const pick = async (p, key, id) => { const sel = `${H(key)} [data-wid="${id}"] .
     await enter(page, 'money-overview'); await pick(page, 'money-overview', 'left'); await page.click('#hwMenu [data-action="hw-hide"]'); await wait(page, 200);
     await page.click('#hwBar [data-action="hw-cancel"]').catch(() => {}); await wait(page, 300);
     await enter(page, 'money-overview'); await pick(page, 'money-overview', 'left'); await page.click('#hwMenu [data-action="hw-hide"]'); await wait(page, 200);
-    await page.evaluate(() => document.querySelector('.mn-tab[data-tab="bills"]').click()); await wait(page, 500);
+    await page.evaluate(() => document.querySelector('.mn-tab[data-tab="expenses"]').click()); await wait(page, 500);
     ok('money: switching tab while editing stops editing without saving', !(await editing(page)) && !((await P(page)).pages || {})['money-overview']);
     await page.evaluate(() => document.querySelector('.mn-tab[data-tab="overview"]').click()); await wait(page, 500);
     ok('money: the hidden block came back after discarding', (await order(page, 'money-overview')).includes('left'));

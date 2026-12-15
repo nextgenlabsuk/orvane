@@ -29,7 +29,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   await add({ title: 'Rent', date: '2026-12-14', repeat: 'monthly' });  // ON the next payday: next month
   await add({ title: 'Car tax', date: '2027-01-02' });                  // next month
   await page.evaluate(() => { location.hash = '#/money'; }); await wait(600);
-  await page.click('[data-action="mn-tab"][data-tab="bills"]'); await wait();
+  await page.click('[data-action="mn-tab"][data-tab="expenses"]').then(() => page.click('[data-action="mn-tab"][data-tab="bills"]')); await wait();
   const txt = () => page.textContent('#view-money');
   let t = await txt();
   const titles = () => page.$$eval('.mn-sec:not(.mn-sec--paid) .mn-row__title', (r) => r.map((x) => x.textContent.trim()));

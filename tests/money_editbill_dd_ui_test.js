@@ -25,7 +25,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   const oldId = await add({ title: 'Cabot financial', date: '2026-12-01', repeat: 'monthly' });   // an old bill, added before 0.57.0, no amount
   const amt = () => page.evaluate((id) => DAYMATE.Store.state.household.filter((h) => h.kind === 'amount' && h.title === id).map((h) => ({ p: h.pence, dd: !!h.dd, bc: h.bc || 'bills' })), oldId);
   await page.evaluate(() => { location.hash = '#/money'; }); await wait(600);
-  await page.click('[data-action="mn-tab"][data-tab="bills"]'); await wait();
+  await page.click('[data-action="mn-tab"][data-tab="expenses"]').then(() => page.click('[data-action="mn-tab"][data-tab="bills"]')); await wait();
   await page.click(`#view-money [data-id="${oldId}"] [data-action="edit-reminder"]`); await wait(500);
   ok('Edit bill shows Amount and Paid by direct debit', await page.isVisible('#reminderAmount') && await page.isVisible('#reminderDdRow'));
   ok('without an amount, direct debit and budget are greyed out', await page.isDisabled('#reminderDd') && await page.isDisabled('#reminderBudgetCat'));

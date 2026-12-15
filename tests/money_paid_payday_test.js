@@ -20,7 +20,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   const day = (n) => page.evaluate((n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }, n);
 
   const add = (o) => page.evaluate((o) => DAYMATE.Store.add('reminders', { time: '', note: '', category: 'bills', repeat: '', important: false, done: false, kind: 'bill', ...o }).id, o);
-  const bills = () => go('#/money').then(() => page.click('[data-action="mn-tab"][data-tab="bills"]')).then(() => page.waitForTimeout(400));
+  const bills = () => go('#/money').then(() => page.click('[data-action="mn-tab"][data-tab="expenses"]').then(() => page.click('[data-action="mn-tab"][data-tab="bills"]'))).then(() => page.waitForTimeout(400));
   const rid = await add({ title: 'Ring', date: await day(-3), repeat: 'monthly' });
   await add({ title: 'Skippy', date: await day(-1) });
   await add({ title: 'Rent', date: await day(7) });
@@ -64,7 +64,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   await page.click('[data-action="mn-month"][data-n="1"]'); await page.waitForTimeout(300);
   ok('next money month moves the range on a month', (await page.textContent('.mn-month strong')) !== label);
   await page.click('[data-action="mn-month"][data-n="-1"]'); await page.waitForTimeout(300);   // back to this money month (Bills follows the arrows from 0.52.0)
-  await page.click('[data-action="mn-tab"][data-tab="bills"]'); await page.waitForTimeout(300);
+  await page.click('[data-action="mn-tab"][data-tab="expenses"]').then(() => page.click('[data-action="mn-tab"][data-tab="bills"]')); await page.waitForTimeout(300);
   ok('Bills summary says "by <date>" instead of a month name', /Still to pay by \d/.test(await page.textContent('.mn-sum')), await page.textContent('.mn-sum'));
 
   // the sheet: back to the calendar month

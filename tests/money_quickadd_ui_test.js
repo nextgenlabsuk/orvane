@@ -44,7 +44,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   ok('due yesterday by direct debit: marked paid and the next one lined up', st.n === 2 && st.done === 1, JSON.stringify(st));
   ok('setup card gone once pay and a bill exist', !(await page.$('.mn-setup')));
   // Bills tab shows the tag; the next payment inherits it
-  await page.click('[data-action="mn-tab"][data-tab="bills"]'); await page.waitForTimeout(300);
+  await page.click('[data-action="mn-tab"][data-tab="expenses"]').then(() => page.click('[data-action="mn-tab"][data-tab="bills"]')); await page.waitForTimeout(300);
   ok('Bills tab shows Direct debit', /Direct debit/.test(await page.textContent('#view-money')));
   // Amount sheet: the switch reflects and saves
   await page.click('[data-action="mn-month"][data-n="1"]'); await page.waitForTimeout(300);   // the next payment is in next month (0.52.0: Bills shows one month)

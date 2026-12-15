@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.68.0', title: 'Checked and polished for launch', lines: ['Categories no longer says “over budget” because of bills that have no budget, like rent.', 'Spare after budget compares with a plan that includes those bills too.', 'Household tabs stay in view on small phones, and sheets are easier to use with a keyboard or screen reader.'] },
   { v: '0.67.0', title: 'Money figures checked and fixed', lines: ['Your partner’s bills no longer borrow your amounts, so a shared bill with the same name isn’t counted twice.', 'Transactions shows the total still to pay. Money in shows what’s in and what’s still to come.', 'The timeline now ends on the same Left figure as the Overview.'] },
   { v: '0.66.0', title: 'See where your money goes', lines: ['Money is now Overview, Expenses and Income. Bills lives in Expenses, next to Categories and Transactions.', 'Premium: a spending chart shows where your money went this month. Tap a slice or a category to see its transactions.'] },
   { v: '0.65.0', title: 'Medium or Large, your choice', lines: ['Every Home widget can now be Medium or Large. Medium is the same widget, shorter, with the first 3 items and “+ more”.', 'Half-width widgets fit properly now. The schedule no longer overlaps or spills its map buttons.'] },

@@ -5,7 +5,7 @@
    All sums come from the existing modules (money-logic, meals-logic, helpers-logic): nothing new is worked out here.
    opts: { payCfg, premium, partner: { id, name } | null, since: ISO time the user last opened Hivora, hm: 'HH:MM' }
    ========================================================================== */
-import { amountMap, inheritAmounts, formatPence, safeToSpend, monthOverview, budgetSummary, periodKeyFor } from './money-logic.js';
+import { amountMap, inheritAmounts, formatPence, moneyHeadline } from './money-logic.js';
 import { dayPlan, mealIngredients } from './meals-logic.js';
 import { children, weekStatus } from './helpers-logic.js';
 
@@ -20,20 +20,14 @@ export function greeting(now) { const h = now.getHours(); return h >= 5 && h < 1
 /** "Thu 10 Dec" */
 export const shortDay = (now) => now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
-/** The money figure Money › Overview leads with right now, as one short line (or '' when Money isn't set up). */
+/** The money figure Money › Overview leads with right now, as one short line (or '' when Money isn't set up).
+ *  0.67.0: picked by moneyHeadline() in money-logic, the same function Money uses, so the two can't disagree. */
 export function moneyFigure(household, reminders, today, payCfg, premium) {
-  const amounts = inheritAmounts(reminders, amountMap(household));
-  const ym = periodKeyFor(today, payCfg);
-  const o = monthOverview(household, reminders, amounts, ym, premium, payCfg);
-  if (premium) {
-    const b = budgetSummary(household, reminders, amounts, ym, payCfg);
-    if (b && b.totalLimit) { const spare = o.left - b.toCome; return spare < 0 ? `${P(-spare)} short after budget` : `${P(spare)} spare after budget`; }
-  }
-  const st = safeToSpend(household, reminders, amounts, today, payCfg, premium);
-  if (st.hasPay) return st.safe < 0 ? `Short by ${P(-st.safe)} before payday` : `${P(st.safe)} safe to spend · ${P(st.perDay)} a day`;
-  if (!o.incomeCount && !o.billCount) return '';
-  const left = premium ? o.left : o.leftAfterBills;
-  return left < 0 ? `Short by ${P(-left)} after bills` : `${P(left)} left after bills`;
+  const h = moneyHeadline(household, reminders, inheritAmounts(reminders, amountMap(household)), today, payCfg, premium);
+  if (h.kind === 'spare') return h.pence < 0 ? `${P(-h.pence)} short after budget` : `${P(h.pence)} spare after budget`;
+  if (h.kind === 'safe') return h.pence < 0 ? `Short by ${P(-h.pence)} before payday` : `${P(h.pence)} safe to spend · ${P(h.perDay)} a day`;
+  if (h.kind === 'left') return h.pence < 0 ? `Short by ${P(-h.pence)} after bills` : `${P(h.pence)} left after bills`;
+  return '';
 }
 
 export function todayBrief(state, now = new Date(), opts = {}) {

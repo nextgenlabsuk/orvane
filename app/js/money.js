@@ -3,7 +3,7 @@
    Bills are reminders of kind "bill"; each can have an optional amount, kept as a small
    household_info record (see money-logic.js). Local-first and private to the signed-in person.
    ========================================================================== */
-import { pctLabel, spendBreakdown, spendCompare, monthTransactions, cleanBillCat, directDebitsDue, safeToSpend, moneyTimeline, inheritAmounts, BUDGET_CATS, INCOME_FREQS, MAX_SPEND_RECORDS, freqLabel, incomeInRange, monthOverview, nextPay, amountMap, billGroups, budgetMap, budgetSummary, catLabel, cleanPayDay, payCfg, isPayMonth, okDates, billsInRange, dueLabel, formatPence, monthSummary, ordinal, parseAmount, penceToInput, periodFor, periodKeyFor, periodLabel, shiftMonth, spendInRange, suggestedPayDay } from './money-logic.js';
+import { setMoneyOwner, spareAfterBudget, pctLabel, spendBreakdown, spendCompare, monthTransactions, cleanBillCat, directDebitsDue, safeToSpend, moneyTimeline, inheritAmounts, BUDGET_CATS, INCOME_FREQS, MAX_SPEND_RECORDS, freqLabel, incomeInRange, monthOverview, nextPay, amountMap, billGroups, budgetMap, budgetSummary, catLabel, cleanPayDay, payCfg, isPayMonth, okDates, billsInRange, dueLabel, formatPence, monthSummary, ordinal, parseAmount, penceToInput, periodFor, periodKeyFor, periodLabel, shiftMonth, spendInRange, suggestedPayDay } from './money-logic.js';
 import { readP, writeP } from './look.js';
 import { getPref, setPref } from './prefs.js';
 
@@ -11,6 +11,7 @@ import { makeSharedDot } from './shared-dot.js';
 export function initMoney(DM) {
   const sharedDot = makeSharedDot(DM);
   const { Store, UI, Modal, Entitlements, Account } = DM;
+  setMoneyOwner(() => (Account.user && Account.user.id) || '');   // 0.67.0: a partner's bill never borrows your amount
   const { $, esc, icon, todayStr } = DM.helpers;
   const form = $('#mnForm');
   if (!form) return;
@@ -124,6 +125,7 @@ export function initMoney(DM) {
         <strong class="mn-hero__big">${P(sp.pence)}</strong>
         <p class="mn-hero__day">Left ${P(o.left)} − budget still to spend ${P(sp.toCome)}</p>
         ${planLine(sp.pence - sp.planned, sp.planned, `Plan: pay ${P(o.incomeTotal)} − budget ${P(sp.budget)}`)}
+        ${sp.payToCome > 0 ? `<p class="fine mn-hero__tocome">Includes ${P(sp.payToCome)} of pay that hasn’t come in yet.</p>` : ''}
         ${!sp.logged && sp.toCome > 0 ? `<div class="mn-hero__warn"><p>No spending logged this month, so all ${P(sp.toCome)} of your budget still counts as to spend. Log your shops to make this accurate.</p><button type="button" class="btn btn--sm" data-action="mn-spend-new">${icon('plus')} Add spending</button></div>` : ''}
       </div>`;
   }
@@ -143,7 +145,7 @@ export function initMoney(DM) {
 
   /** 0.47.0: pay and bills for the money month on one list, in date order, with a running total. */
   function timelineHtml(items, amounts, today, st) {
-    const tl = moneyTimeline(items, Store.state.reminders, amounts, month, pay(), today);
+    const tl = moneyTimeline(items, Store.state.reminders, amounts, month, pay(), today, Entitlements.has('budgeting'));
     if (!tl.rows.length) return '';
     const unpaid = (r) => r.type === 'out' && !r.paid;
     // This month: start from what you have now (safe to spend + the unpaid bills it already set aside), so the
@@ -180,17 +182,26 @@ export function initMoney(DM) {
     return `<section class="card mn-tl" aria-label="Pay and bills in date order">
         <div class="mn-tl__head"><h2>Timeline</h2><small>${st && st.hasPay ? 'What’s left after each one' : 'Pay and bills, in date order'}</small></div>
         ${earlier}<ul class="mn-tl__list">${todayLine}${list.map(row).join('')}</ul>
+        ${tl.spending ? `<p class="fine mn-tl__end mn-tl__spend">Spending you logged: <b>-${esc(formatPence(tl.spending))}</b> · Left: <b class="${tl.endAfterSpending < 0 ? 'is-neg' : ''}">${tl.endAfterSpending < 0 ? '-' : ''}${esc(formatPence(Math.abs(tl.endAfterSpending)))}</b></p>` : ''}
         ${st && st.hasPay ? (tl.rows.some((r) => r.pence == null && !r.past) ? '<p class="fine mn-tl__end">Bills without an amount aren’t counted.</p>' : '') : `<p class="fine mn-tl__end">Left at ${esc(shortD(tl.to))}: <b class="${tl.end < 0 ? 'is-neg' : ''}">${tl.end < 0 ? '-' : ''}${esc(formatPence(Math.abs(tl.end)))}</b>${tl.rows.some((r) => r.pence == null) ? ' (bills without an amount aren’t counted)' : ''}</p>`}
       </section>`;
+  }
+
+  /* 0.67.0: say which pay has come in and which is still to come (Hivora counts pay as in once its date arrives). */
+  function inSub(o) {
+    const n = (c) => `${c} ${c === 1 ? 'payment' : 'payments'}`;
+    if (!o.incomeCount) return 'No pay this month';
+    if (!o.incomeToComeCount) return o.incomeInCount ? `${n(o.incomeInCount)}, all in` : n(o.incomeCount);
+    if (!o.incomeInCount) return `${n(o.incomeCount)} still to come`;
+    return `${formatPence(o.incomeIn)} in, ${formatPence(o.incomeToCome)} still to come`;
   }
 
   function overviewHtml() {
     const items = Store.state.household, amounts = inheritAmounts(Store.state.reminders, amountMap(items)), bills = Store.state.reminders.filter((r) => r.kind === 'bill');
     const premium = Entitlements.has('budgeting');
-    const o = monthOverview(items, bills, amounts, month, premium, pay());
-    /* 0.55.0: Spare after budget = Left minus what each budget can still spend (only once a budget is set). */
-    const bs = premium ? budgetSummary(items, bills, amounts, month, pay()) : null;
-    const spare = bs && bs.totalLimit ? { pence: o.left - bs.toCome, toCome: bs.toCome, budget: bs.totalLimit, planned: o.incomeTotal - bs.totalLimit, logged: o.spending > 0 } : null;
+    const o = monthOverview(items, bills, amounts, month, premium, pay(), todayStr());
+    /* 0.55.0: Spare after budget = Left minus what each budget can still spend (only once a budget is set). 0.67.0: one formula, in money-logic. */
+    const spare = premium ? spareAfterBudget(o, budgetSummary(items, bills, amounts, month, pay())) : null;
     const pd = payDay(), sug = suggestedPayDay(items);
     const nudge = pd === 1 && sug > 1 && getPref('payDayNudge') !== false
       ? `<div class="card mn-nudge"><p>Paid on the ${esc(ordinal(sug))}? Run each money month from payday to payday, so the bills you pay from one wage count together.</p>
@@ -209,7 +220,7 @@ export function initMoney(DM) {
         <p class="fine">${nothing ? 'Add your pay and your bills to see what is left each month.' : next ? `Next pay: ${esc(next.title)} on ${esc(niceDate(next.date))}.` : (pd === 1 ? 'No more pay expected this month.' : 'No more pay expected before the next money month.')}</p></div>`}
       ${timelineHtml(items, amounts, today, st)}
       <div class="card mn-ov"><ul class="mn-ov__list">
-        ${line('Money in', `+${formatPence(o.incomeTotal)}`, 'mn-in', `${o.incomeCount} ${o.incomeCount === 1 ? 'payment' : 'payments'} expected`)}
+        ${line('Money in', `+${formatPence(o.incomeTotal)}`, 'mn-in', inSub(o))}
         ${line('Bills', `-${formatPence(o.bills)}`, 'mn-out', `${o.billCount} ${o.billCount === 1 ? 'bill' : 'bills'}${o.billsMissing ? `, ${o.billsMissing} without an amount` : ''}`)}
         ${premium ? line('Spending', `-${formatPence(o.spending)}`, 'mn-out', 'What you logged in Expenses') : ''}
         <li class="mn-ov__row mn-ov__total"><span>Left<small>${premium ? 'Before the rest of your budget' : 'After bills'}</small></span><strong>${o.left < 0 && premium || o.leftAfterBills < 0 && !premium ? '-' : ''}${esc(formatPence(Math.abs(premium ? o.left : o.leftAfterBills)))}</strong></li>
@@ -305,7 +316,7 @@ export function initMoney(DM) {
         <div><small>Spent</small><strong class="mn-gold">${esc(formatPence(b.totalSpent))}</strong></div>
         ${noBudget ? '' : `<div><small>Still due</small><strong>${esc(formatPence(b.totalDue))}</strong></div>`}
         <div><small>${noBudget ? 'Budget' : b.free >= 0 ? 'Left to spend' : 'Over budget'}</small><strong${!noBudget && b.free < 0 ? ' class="is-neg"' : ''}>${noBudget ? 'Not set' : P(b.free)}</strong></div></div>
-        <p class="fine">${noBudget ? 'Open a category below to set a monthly budget.' : `Budget ${esc(formatPence(b.totalLimit))}. Left to spend is after the bills still due this month.`}</p></div>
+        <p class="fine">${noBudget ? 'Open a category below to set a monthly budget.' : `Budget ${esc(formatPence(b.totalLimit))}. Left to spend is after the bills still due this month.`} Spent = bills paid + spending you logged.</p></div>
       ${chartHtml(b, br)}
       <section class="section mn-sec--cats"><div class="section__head"><h2>Spending by category</h2><span class="mn-count">${BUDGET_CATS.length} categories</span></div><ul class="mn-cats">${br.rows.map(row).join('')}</ul></section>
       <div class="mn-actions"><button type="button" class="btn btn--primary" data-action="mn-spend-new">${icon('plus')} Add spending</button></div>
@@ -321,13 +332,13 @@ export function initMoney(DM) {
     const days = []; for (const i of t.items) { const last = days[days.length - 1]; if (last && last.date === i.date) last.items.push(i); else days.push({ date: i.date, items: [i] }); }
     const head = r ? `<div class="card mn-txcat">${catIc(r.cat)}<div class="mn-txcat__mid"><b>${esc(r.label)}</b><span>${esc(formatPence(r.spent))} spent${r.limit ? ` of ${esc(formatPence(r.limit))}` : ''} · ${pctLabel(r.spent, b.totalSpent)} of spending</span><small>${leftLine(r)}</small></div>
         <div class="mn-txcat__btns"><button type="button" class="btn btn--sm" data-action="mn-budget" data-cat="${r.cat}">${r.limit ? 'Edit budget' : 'Set budget'}</button><button type="button" class="link-btn" data-action="mn-cat-open" data-cat="">All categories</button></div></div>`
-      : `<div class="card mn-sum"><div class="mn-sum__grid mn-sum__grid--3"><div><small>Spent</small><strong class="mn-gold">${esc(formatPence(t.total))}</strong></div><div><small>Logged</small><strong>${t.logged}</strong></div><div><small>Bills paid</small><strong>${t.bills}</strong></div></div></div>`;
+      : `<div class="card mn-sum"><div class="mn-sum__grid mn-sum__grid--3"><div><small>Spent</small><strong class="mn-gold">${esc(formatPence(t.total))}</strong></div><div><small>Logged</small><strong>${t.logged}</strong></div><div><small>Bills paid</small><strong>${t.bills}</strong></div></div>${t.due.length ? `<p class="mn-sum__due"><span>Still to pay</span><b>${esc(formatPence(t.dueTotal))}</b><small>${t.due.length} ${t.due.length === 1 ? 'bill' : 'bills'} by ${esc(shortD(range().to))}</small></p>` : ''}</div>`;
     return `${monthNav()}${head}
       <div class="mn-actions"><button type="button" class="btn btn--primary" data-action="mn-spend-new">${icon('plus')} Add spending</button></div>
       <section class="section mn-sec--spend"><div class="section__head"><h2>${r ? 'Transactions' : 'All transactions'}${t.items.length ? `<span class="hh-count">${t.items.length}</span>` : ''}</h2></div>
         ${days.length ? days.map((d) => `<h3 class="mn-day">${esc(niceDate(d.date))}</h3><ul class="mn-txs">${d.items.map(row).join('')}</ul>`).join('') : `<div class="card hh-empty"><p>${r ? `Nothing in ${esc(r.label)} this month yet.` : 'Nothing spent this month yet. Log a shop, or mark a bill paid.'}</p></div>`}
       </section>
-      ${t.due.length ? `<section class="section mn-sec--txdue"><div class="section__head"><h2>Still due<span class="hh-count">${t.due.length}</span></h2></div><ul class="mn-txs">${t.due.map(row).join('')}</ul></section>` : ''}`;
+      ${t.due.length ? `<section class="section mn-sec--txdue"><div class="section__head"><h2>Still due<span class="hh-count">${t.due.length}</span></h2><span class="mn-txdue__total">${esc(formatPence(t.dueTotal))} left to pay</span></div><ul class="mn-txs">${t.due.map(row).join('')}</ul></section>` : ''}`;
   }
 
   function render(host) {

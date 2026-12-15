@@ -2866,3 +2866,11 @@ button, .btn, .row, .qa, .nav__item { -webkit-tap-highlight-color: transparent; 
 .mn-legend__i { font-size: 13px; padding: 0 4px; }
 .mn-legend__i span { white-space: normal; overflow: visible; line-height: 1.2; }
 .mn-chart__head .fine { margin: 0; }
+
+/* ---------- 0.67.0: Money › Transactions, total still to pay ---------- */
+.mn-sum__due { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.mn-sum__due span { font-size: 13px; font-weight: 600; color: var(--muted); }
+.mn-sum__due b { font-size: 20px; font-weight: 800; color: var(--text); }
+.mn-sum__due small { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+.mn-txdue__total { font-size: 14px; font-weight: 700; color: var(--text-soft); white-space: nowrap; }
+.mn-tl__spend b { color: var(--text); }

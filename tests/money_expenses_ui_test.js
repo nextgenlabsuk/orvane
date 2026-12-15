@@ -58,6 +58,10 @@ const money = (s) => Number(String(s).replace(/[^0-9.]/g, '')) * 100;
   await page.click('.mn-txcat [data-action="mn-cat-open"][data-cat=""]'); await page.waitForTimeout(250);
   ok('All categories shows every transaction, by day', (await page.$$('.mn-sec--spend .mn-tx')).length === 5 && (await page.$$('.mn-day')).length >= 1);
   ok('paid bills are tagged Bill; due bills sit under Still due', /Rent Bill/.test((await page.textContent('.mn-sec--spend')).replace(/\s+/g, ' ')) && /Water/.test(await page.textContent('.mn-sec--txdue')));
+  // 0.67.0 (Luke, 15 Dec): an overall amount left to pay on Transactions
+  ok('Still due shows the total left to pay (£38.00)', /£38\.00 left to pay/.test(await page.textContent('.mn-sec--txdue .section__head')), await page.textContent('.mn-sec--txdue .section__head'));
+  ok('summary card shows Still to pay £38.00 · 1 bill', /Still to pay\s*£38\.00/.test((await page.textContent('.mn-sum__due')).replace(/\s+/g, ' ')) && /1 bill by/.test(await page.textContent('.mn-sum__due')), await page.textContent('.mn-sum__due'));
+  if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.evaluate(() => { const c = document.getElementById('consentBanner'); if (c) c.remove(); }); await page.screenshot({ path: path.join(process.env.SHOTS, 'transactions-still-due.png'), fullPage: true }); }
   const sum = await page.$$eval('.mn-sum strong', (s) => s.map((x) => x.textContent));
   ok('Transactions summary: total, logged, bills paid', money(sum[0]) === total && sum[1] === '3' && sum[2] === '2', sum.join());
   // month switching

@@ -10,6 +10,11 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   await new Promise((r) => server.listen(0, r)); const base = `http://localhost:${server.address().port}/`;
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  // 0.67.0: these checks put bills a few days either side of today, so they only work mid-month. Pin the page's date
+  // (on top of run-all's 2 Dec clock, if it's there) so they pass or fail on the code, not on the calendar.
+  await ctx.addInitScript((when) => { const Base = window.Date, off = new Base(when).getTime() - Base.now();
+    class D extends Base { constructor(...a) { if (a.length) super(...a); else super(Base.now() + off); } static now() { return Base.now() + off; } }
+    D.__orvaneFrozen = true; window.Date = D; }, '2026-12-15T12:00:00');
   await ctx.route(/supabase\.co|jsdelivr|googletagmanager|googlesyndication/, (r) => r.abort());
   await ctx.route(/open-meteo|postcodes\.io/, (r) => r.abort());
   await ctx.addInitScript(() => { try { localStorage.setItem('daymate:consent', JSON.stringify({ analytics: false })); localStorage.setItem('daymate:theme', 'dark'); } catch (_) {} });
@@ -59,7 +64,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   ok('nudge is gone and the row shows payday', !(await page.$('[data-action="mn-payday-use"]')) && /payday/.test(await page.textContent('.mn-pdrow')));
   const label = await page.textContent('.mn-month strong');
   ok('month bar shows a payday-to-payday range', / – /.test(label) && label.startsWith(String(pd)), label);
-  ok('the wage counts once in this money month', /\+£1,500\.00/.test(await page.textContent('#view-money')) && /1 payment expected/.test(await page.textContent('#view-money')), (await page.textContent('.mn-ov')));
+  ok('the wage counts once in this money month', /\+£1,500\.00/.test(await page.textContent('#view-money')) && /1 payment, all in/.test(await page.textContent('#view-money')), (await page.textContent('.mn-ov')));
   ok('hero says "by payday" wording', /Left after bills|Left by payday|Short by payday|Safe to spend until payday|Short before payday/.test(await page.textContent('.mn-hero')));
   await page.click('[data-action="mn-month"][data-n="1"]'); await page.waitForTimeout(300);
   ok('next money month moves the range on a month', (await page.textContent('.mn-month strong')) !== label);
@@ -81,7 +86,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
     await page.evaluate((d) => DAYMATE.Store.add('household', { kind: 'income', title: 'Wages', text: '', pence: 150000, freq: 'monthly', date: d }), next);
     await page.evaluate((d) => { const p = DAYMATE.Store.state.settings.personalisation; DAYMATE.Store.setSettings({ personalisation: { ...p, payDay: d } }); }, nd);
     await go('#/money'); await page.click('[data-action="mn-tab"][data-tab="overview"]'); await page.waitForTimeout(400);
-    ok('opens on the money month running now, and last payday\'s wage counts', /\+£1,500\.00/.test(await page.textContent('.mn-ov')) && /1 payment expected/.test(await page.textContent('.mn-ov')), (await page.textContent('.mn-month strong')) + ' ' + (await page.textContent('.mn-ov')));
+    ok('opens on the money month running now, and last payday\'s wage counts', /\+£1,500\.00/.test(await page.textContent('.mn-ov')) && /1 payment, all in/.test(await page.textContent('.mn-ov')), (await page.textContent('.mn-month strong')) + ' ' + (await page.textContent('.mn-ov')));
   }
   ok('no horizontal overflow', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   ok('no page errors', errors.length === 0, errors.join('|'));

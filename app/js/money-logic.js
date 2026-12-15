@@ -33,6 +33,21 @@ export function amountMap(items) {
 /** 0.53.0: the budget category a bill counts under once paid. Anything unknown (or blank) means Bills. */
 export const cleanBillCat = (c) => (['food', 'bills', 'transport', 'home', 'kids', 'fun', 'health', 'other'].includes(c) ? c : 'bills');
 
+/* 0.67.0: whose bill is it? Shared bills carry `ownerId`. A partner's bill must never borrow your amount or join your
+   repeat series just because it has the same name (that counted a shared EDF bill twice). setMoneyOwner(your id) is called
+   by the screens once the account is known; until then every bill counts as yours (the old behaviour). */
+let ME = '';
+/** Pass your account id, or a function that returns it (asked each time, so signing in/out needs no extra call). */
+export function setMoneyOwner(id) { ME = typeof id === 'function' || typeof id === 'string' ? id : ''; }
+const me = () => { try { const v = typeof ME === 'function' ? ME() : ME; return typeof v === 'string' ? v : ''; } catch (_) { return ''; } };
+export const whoseBill = (b) => { const m = me(); return !m || !b || !b.ownerId || b.ownerId === m ? '' : String(b.ownerId); };
+/** Each record once, even if a list ever holds the same id twice (a sync race): the newest copy wins. */
+export function uniqueById(list) {
+  const seen = new Map();
+  for (const x of list || []) { if (!x) continue; if (!x.id) { seen.set(Symbol('noid'), x); continue; } const o = seen.get(x.id); if (!o || String(x.updatedAt || '') >= String(o.updatedAt || '')) seen.set(x.id, x); }
+  return [...seen.values()];
+}
+
 /** A repeating bill's next payment is a new reminder, so it has no amount of its own. Until you give it one, it copies the amount from the latest earlier payment of the same bill (same name, same repeat). */
 export function inheritAmounts(reminders, amounts) {
   const out = new Map(amounts);
@@ -41,7 +56,7 @@ export function inheritAmounts(reminders, amounts) {
     if (out.has(b.id)) continue;
     let best = null;
     for (const o of bills) {
-      if (o.id === b.id || o.title !== b.title || o.repeat !== b.repeat || o.date >= b.date) continue;
+      if (o.id === b.id || o.title !== b.title || o.repeat !== b.repeat || o.date >= b.date || whoseBill(o) !== whoseBill(b)) continue;
       const a = out.get(o.id); if (a && (!best || o.date > best.date)) best = { date: o.date, pence: a.pence, dd: !!a.dd, bc: cleanBillCat(a.bc) };
     }
     if (best) out.set(b.id, { recId: null, pence: best.pence, dd: best.dd, bc: best.bc, inherited: true });
@@ -157,7 +172,7 @@ export const monthTitle = (ym) => { const [y, m] = ym.split('-').map(Number); re
 /** Spending entries in a month (YYYY-MM), newest first. */
 export const spendInMonth = (items, ym) => (items || []).filter((i) => i && i.kind === 'spend' && i.date && i.date.slice(0, 7) === ym)
   .sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-export const spendInRange = (items, from, to) => (items || []).filter((i) => i && i.kind === 'spend' && i.date && i.date >= from && i.date <= to)
+export const spendInRange = (items, from, to) => uniqueById(items).filter((i) => i && i.kind === 'spend' && i.date && i.date >= from && i.date <= to)
   .sort((a, b) => b.date.localeCompare(a.date) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 /** For one month: each category's limit, what was spent and how it is going.
  *  spent = logged spending + bills paid in the month (each under its own budget category, Bills unless one was picked).
@@ -182,7 +197,8 @@ export function budgetSummary(items, reminders, amounts, ym, payDay = 1, today =
     const state = !limit ? 'none' : sp > limit ? 'over' : sp + du > limit || sp / limit >= 0.8 ? 'near' : 'ok';
     const perDay = limit && cat !== 'bills' && daysLeft && free > 0 ? Math.floor(free / daysLeft) : 0;
     const its = list[cat].sort((a, b) => a.date.localeCompare(b.date) || String(a.title).localeCompare(String(b.title)));
-    return { cat, label, limit, spent: sp, due: du, free, left: limit ? limit - sp : 0, pct, duePct, state, perDay, daysLeft, items: its };
+    const pctUsed = limit ? Math.round((sp / limit) * 10000) / 100 : null;   // 0.67.0: not capped (125 = a quarter over); null with no budget
+    return { cat, label, limit, spent: sp, due: du, free, left: limit ? limit - sp : 0, pct, pctUsed, duePct, state, perDay, daysLeft, items: its };
   });
   const totalLimit = rows.reduce((n, r) => n + r.limit, 0), totalSpent = rows.reduce((n, r) => n + r.spent, 0), totalDue = rows.reduce((n, r) => n + r.due, 0);
   // 0.55.0: budget still to use = what each category can still spend (never below 0), for "Spare after budget" on the Overview
@@ -221,7 +237,7 @@ export function monthTransactions(b, cat = '') {
   }
   out.sort((x, y) => y.date.localeCompare(x.date) || String(x.title).localeCompare(String(y.title)));
   due.sort((x, y) => x.date.localeCompare(y.date) || String(x.title).localeCompare(String(y.title)));
-  return { items: out, due, total: out.reduce((n, i) => n + i.pence, 0), logged: out.filter((i) => i.type === 'spend').length, bills: out.filter((i) => i.type === 'paid').length };
+  return { items: out, due, dueTotal: due.reduce((n, i) => n + i.pence, 0), total: out.reduce((n, i) => n + i.pence, 0), logged: out.filter((i) => i.type === 'spend').length, bills: out.filter((i) => i.type === 'paid').length };
 }
 
 /* ---------------- Income (free): pay days, and the month at a glance ---------------- */
@@ -261,7 +277,7 @@ export function incomeDatesInMonth(inc, ym) {
 /** Every pay that lands in the month, with its date, for the list. */
 export function incomeInMonth(items, ym) {
   const out = [];
-  for (const i of items || []) if (i && i.kind === 'income') for (const d of incomeDatesInMonth(i, ym)) out.push({ id: i.id, title: i.title, pence: i.pence, date: d, freq: i.freq });
+  for (const i of uniqueById(items)) if (i && i.kind === 'income') for (const d of incomeDatesInMonth(i, ym)) out.push({ id: i.id, title: i.title, pence: i.pence, date: d, freq: i.freq });
   return out.sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title));
 }
 /** Every pay between two dates (inclusive). */
@@ -296,11 +312,11 @@ const CYCLE_DAYS = { weekly: 7, monthly: 31, yearly: 366 };
  *  same money month (e.g. rent on the 14th, bill added on the 8th of the next month) was missing from the totals. */
 export function billsInRange(reminders, from, to) {
   const out = [], series = new Map(), first = new Map();
-  for (const b of reminders || []) {
+  for (const b of uniqueById(reminders)) {
     if (!b || b.kind !== 'bill' || !b.date) continue;
     if (b.date >= from && b.date <= to) out.push({ bill: b, date: b.date, projected: false });
     if (['weekly', 'monthly', 'yearly'].includes(b.repeat)) {
-      const k = `${b.title}|${b.repeat}`; const cur = series.get(k); if (!cur || b.date > cur.date) series.set(k, b);
+      const k = `${b.title}|${b.repeat}|${whoseBill(b)}`; const cur = series.get(k); if (!cur || b.date > cur.date) series.set(k, b);
       const f = first.get(k); if (!f || b.date < f.date) first.set(k, b);
       const added = String(b.createdAt || '').slice(0, 10), fa = first.get(`${k}|added`);
       if (/^\d{4}-\d{2}-\d{2}$/.test(added) && (!fa || added < fa)) first.set(`${k}|added`, added);
@@ -320,13 +336,16 @@ export function billsInRange(reminders, from, to) {
 export const billsInMonth = (reminders, ym) => { const p = periodFor(ym, 1); return billsInRange(reminders, p.from, p.to); };
 /** The month at a glance: money in, bills out, spending out, and what is left. Spending only counts when `withSpending` (Premium logs it).
  *  With a pay day (2-31) the "month" runs from that day to the day before the next one, e.g. 14 Dec to 13 Jan. */
-export function monthOverview(items, reminders, amounts, ym, withSpending, payDay = 1) {
+export function monthOverview(items, reminders, amounts, ym, withSpending, payDay = 1, today = '') {
   const p = periodFor(ym, payDay), income = incomeInRange(items, p.from, p.to), incomeTotal = income.reduce((n, x) => n + x.pence, 0);
+  // 0.67.0: Hivora has no "received" tick, so pay counts as in once its date has come (today included); the rest is still to come.
+  const got = today ? income.filter((x) => x.date <= today) : [], incomeIn = got.reduce((n, x) => n + x.pence, 0);
   let bills = 0, billsMissing = 0, billCount = 0;
   for (const { bill: b } of billsInRange(reminders, p.from, p.to)) { billCount++; const a = amounts && amounts.get(b.id); if (a) bills += a.pence; else billsMissing++; }
   const spending = withSpending ? spendInRange(items, p.from, p.to).reduce((n, e) => n + e.pence, 0) : 0;
   const leftAfterBills = incomeTotal - bills, left = leftAfterBills - spending;
-  return { incomeTotal, incomeCount: income.length, bills, billsMissing, billCount, spending, leftAfterBills, left };
+  return { incomeTotal, incomeCount: income.length, incomeIn, incomeInCount: got.length, incomeToCome: today ? incomeTotal - incomeIn : 0, incomeToComeCount: today ? income.length - got.length : 0,
+    bills, billsMissing, billCount, spending, leftAfterBills, left };
 }
 
 /* ---------------- 0.47.0: "safe to spend" and the Money timeline (free) ---------------- */
@@ -371,7 +390,7 @@ export function safeToSpend(items, reminders, amounts, today, payDay = 1, withSp
 
 /** Every pay and bill in a money month, in date order, with a running total from the start of the month.
  *  Pay comes before bills on the same day. Bills without an amount are listed but don't move the total. */
-export function moneyTimeline(items, reminders, amounts, ym, payDay = 1, today = '') {
+export function moneyTimeline(items, reminders, amounts, ym, payDay = 1, today = '', withSpending = false) {
   const p = periodFor(ym, payDay), rows = [];
   for (const x of incomeInRange(items, p.from, p.to)) rows.push({ type: 'in', id: x.id, title: x.title, date: x.date, pence: x.pence, paid: false, projected: false });
   for (const { bill, date, projected, backfill } of billsInRange(reminders, p.from, p.to)) {
@@ -381,7 +400,9 @@ export function moneyTimeline(items, reminders, amounts, ym, payDay = 1, today =
   rows.sort((a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? a.title.localeCompare(b.title) : a.type === 'in' ? -1 : 1));
   let bal = 0;
   for (const r of rows) { if (r.pence != null) bal += r.type === 'in' ? r.pence : -r.pence; r.balance = bal; r.past = !!today && r.date < today; }
-  return { from: p.from, to: p.to, rows, end: bal, pastCount: rows.filter((r) => r.past).length };
+  // 0.67.0: logged spending (Premium) isn't a row, but it's taken off at the end so the timeline lands on Overview's Left.
+  const spending = withSpending ? spendInRange(items, p.from, p.to).reduce((n, e) => n + e.pence, 0) : 0;
+  return { from: p.from, to: p.to, rows, end: bal, spending, endAfterSpending: bal - spending, pastCount: rows.filter((r) => r.past).length };
 }
 
 /* ---------------- 0.48.0: bills paid by direct debit ---------------- */
@@ -398,14 +419,36 @@ export function directDebitsDue(reminders, amounts, today, theirs = () => false,
     .sort((a, b) => a.date.localeCompare(b.date)).map((b) => b.id);
 }
 
+/* ---------------- 0.67.0: the one place the headline figures are worked out ---------------- */
+/** Spare after budget = Left (pay in the month − bills − spending logged) − what each budget can still spend
+ *  (limit − spent − bills still due, never below 0 per category). Used by Money › Overview, the Today card and the
+ *  kitchen display. Null when no budget is set. It counts all pay expected in the month, including pay still to come. */
+export function spareAfterBudget(o, b) {
+  if (!o || !b || !b.totalLimit) return null;
+  return { pence: o.left - b.toCome, toCome: b.toCome, budget: b.totalLimit, planned: o.incomeTotal - b.totalLimit, logged: o.spending > 0, payToCome: o.incomeToCome || 0 };
+}
+/** The figure Money leads with for the month you're in today:
+ *  'spare' (Premium with a budget) > 'safe' (any pay added: pay received so far − bills up to payday − spending)
+ *  > 'left' (bills or pay but no pay window) > 'none' (Money is empty). Every screen that shows "the money figure" uses this. */
+export function moneyHeadline(items, reminders, amounts, today, payDay = 1, premium = false) {
+  const ym = periodKeyFor(today, payDay);
+  const o = monthOverview(items, reminders, amounts, ym, premium, payDay, today);
+  const sp = premium ? spareAfterBudget(o, budgetSummary(items, reminders, amounts, ym, payDay, today)) : null;
+  if (sp) return { kind: 'spare', pence: sp.pence, spare: sp, overview: o };
+  const st = safeToSpend(items, reminders, amounts, today, payDay, premium);
+  if (st.hasPay) return { kind: 'safe', pence: st.safe, perDay: st.perDay, days: st.days, safe: st, overview: o };
+  if (!o.incomeCount && !o.billCount) return { kind: 'none', pence: 0, overview: o };
+  return { kind: 'left', pence: premium ? o.left : o.leftAfterBills, overview: o };
+}
+
 /* ---------------- 0.56.0: the five figures for Money on the kitchen display (behind a PIN) ---------------- */
 /** The money month you're in today: Money in, Bills, Spending, Left and (once a budget is set) Spare after budget,
  *  the same sums as Money › Overview. Only these numbers ever leave the phone for the display. */
 export function displayFigures(items, reminders, amounts, today, payDay = 1, withSpending = false) {
   const ym = periodKeyFor(today, payDay), p = periodFor(ym, payDay);
   const o = monthOverview(items, reminders, amounts, ym, withSpending, payDay);
-  const b = withSpending ? budgetSummary(items, reminders, amounts, ym, payDay) : null;
+  const sp = withSpending ? spareAfterBudget(o, budgetSummary(items, reminders, amounts, ym, payDay)) : null;
   const out = { from: p.from, to: p.to, in: o.incomeTotal, bills: o.bills, spending: o.spending, left: withSpending ? o.left : o.leftAfterBills };
-  if (b && b.totalLimit) { out.spare = o.left - b.toCome; out.toCome = b.toCome; out.budget = b.totalLimit; }   // 0.59.0: budget, for Planned spare
+  if (sp) { out.spare = sp.pence; out.toCome = sp.toCome; out.budget = sp.budget; }   // 0.59.0: budget, for Planned spare
   return out;
 }

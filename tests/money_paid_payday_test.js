@@ -64,8 +64,10 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   ok('nudge is gone and the row shows payday', !(await page.$('[data-action="mn-payday-use"]')) && /payday/.test(await page.textContent('.mn-pdrow')));
   const label = await page.textContent('.mn-month strong');
   ok('month bar shows a payday-to-payday range', / – /.test(label) && label.startsWith(String(pd)), label);
-  ok('the wage counts once in this money month', /\+£1,500\.00/.test(await page.textContent('#view-money')) && /1 payment, all in/.test(await page.textContent('#view-money')), (await page.textContent('.mn-ov')));
-  ok('hero says "by payday" wording', /Left after bills|Left by payday|Short by payday|Safe to spend until payday|Short before payday/.test(await page.textContent('.mn-hero')));
+  // 0.73.0 (spec change): Overview no longer repeats the Money in / Bills / Left card when pay has arrived; the month's pay is on Income
+  const incomeText = async () => { await page.click('[data-action="mn-tab"][data-tab="income"]'); await page.waitForTimeout(300); const t = await page.textContent('#view-money .mn-sum'); await page.click('[data-action="mn-tab"][data-tab="overview"]'); await page.waitForTimeout(300); return t; };
+  { const t = await incomeText(); ok('the wage counts once in this money month', /£1,500\.00/.test(t) && /1 payment, all in/.test(t), t); }
+  ok('hero says "by payday" wording', /After this month’s bills|By payday|Short by payday|Safe to spend until payday|Short before payday/.test(await page.textContent('.mn-hero')));
   await page.click('[data-action="mn-month"][data-n="1"]'); await page.waitForTimeout(300);
   ok('next money month moves the range on a month', (await page.textContent('.mn-month strong')) !== label);
   await page.click('[data-action="mn-month"][data-n="-1"]'); await page.waitForTimeout(300);   // back to this money month (Bills follows the arrows from 0.52.0)
@@ -86,7 +88,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
     await page.evaluate((d) => DAYMATE.Store.add('household', { kind: 'income', title: 'Wages', text: '', pence: 150000, freq: 'monthly', date: d }), next);
     await page.evaluate((d) => { const p = DAYMATE.Store.state.settings.personalisation; DAYMATE.Store.setSettings({ personalisation: { ...p, payDay: d } }); }, nd);
     await go('#/money'); await page.click('[data-action="mn-tab"][data-tab="overview"]'); await page.waitForTimeout(400);
-    ok('opens on the money month running now, and last payday\'s wage counts', /\+£1,500\.00/.test(await page.textContent('.mn-ov')) && /1 payment, all in/.test(await page.textContent('.mn-ov')), (await page.textContent('.mn-month strong')) + ' ' + (await page.textContent('.mn-ov')));
+    { const t = await incomeText(); ok('opens on the money month running now, and last payday\'s wage counts', /£1,500\.00/.test(t) && /1 payment, all in/.test(t), (await page.textContent('.mn-month strong')) + ' ' + t); }
   }
   ok('no horizontal overflow', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   ok('no page errors', errors.length === 0, errors.join('|'));

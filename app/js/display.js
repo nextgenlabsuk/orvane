@@ -477,8 +477,8 @@ function moneySheetHtml() {
     // difference (0 when there's no balance, as before)
     const bank = 'have' in f ? Math.round(have - (f.in - f.bills - f.spending)) : 0, hasExp = 'expected' in f && 'projected' in f;
     const head = `<div class="kd-mn__hero ${have < 0 ? 'is-neg' : 'is-pos'}"><small>You have now</small><strong>${sgn(have)}</strong>
-        ${hasExp ? `<p class="kd-mn__exp">Expected <b>+${moneyFmt(f.expected)}</b> · Projected by payday <b>${sgn(f.projected)}</b></p>` : ''}</div>`;
-    const plan = hasSpare ? `<div class="kd-mn__plan-box"><p class="kd-mn__plan-h">${f.spare < 0 ? 'Short after budget' : 'Spare after budget'} · the month’s plan <b>${sgn(f.spare)}</b></p>
+        ${hasExp ? `<p class="kd-mn__exp">Coming in <b>+${moneyFmt(f.expected)}</b> · By payday <b>${sgn(f.projected)}</b></p>` : ''}</div>`;
+    const plan = hasSpare ? `<div class="kd-mn__plan-box"><p class="kd-mn__plan-h">${f.spare < 0 ? 'Short after your budgets' : 'After your budgets'} <b>${sgn(f.spare)}</b></p>
         ${'budget' in f ? planLine(f.spare - (f.in - f.budget), f.in - f.budget) : ''}
         ${!f.spending && f.toCome > 0 ? `<p class="kd-mn__warn">No spending logged this month, so all ${moneyFmt(f.toCome)} of the budget still counts as to spend. Log shops in Hivora to make this accurate.</p>` : ''}</div>` : '';
     return `<h2 id="kdSheetH">${icon('lock')} Money${f.from ? ` <small class="kd-mn__when">${esc(shortD(f.from))} – ${esc(shortD(f.to))}</small>` : ''}</h2>

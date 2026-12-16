@@ -45,14 +45,15 @@ const go = async (page, h) => { await page.evaluate((h) => { location.hash = '#/
     // 25 Dec); projected = 1,068.60 − bills still due (EDF 202.71 + Netflix 10.99 = 213.70) + 321.60 = 1,176.50 (= Left). Spare follows.
     const have = (await page.textContent('#view-money .mn-hero--have')).replace(/\s+/g, ' ');
     ok('0.69.0: You have now £1,068.60 (worked out by hand), expected pay not in it', /You have now ?£1,068\.60/.test(have), have.slice(0, 200));
-    ok('0.69.0: Expected +£321.60 (Carers, 25 Dec) and Projected £1,176.50, labelled a forecast', /Expected ?\+£321\.60 ?Carers Fri 25 Dec/.test(have) && /Projected by month end ?£1,176\.50/.test(have) && /forecast/.test(have), have.slice(0, 300));
+    // 0.73.0 (spec change): Expected → Coming in, Projected → By month end; the budget figure moved from Overview to Categories
+    ok('0.69.0: Coming in +£321.60 (Carers, 25 Dec) and By month end £1,176.50, labelled a forecast', /Coming in ?\+£321\.60 ?Carers Fri 25 Dec/.test(have) && /By month end ?£1,176\.50/.test(have) && /forecast/.test(have), have.slice(0, 300));
+    await page.click('#view-money [data-action="mn-tab"][data-tab="expenses"]'); await page.waitForTimeout(250); await page.click('#view-money [data-action="mn-tab"][data-tab="budget"]'); await page.waitForTimeout(300);
     const hero = (await page.textContent('#view-money .mn-hero--spare')).replace(/\s+/g, ' ');
-    ok('Spare after budget £743.89 (worked out by hand)', /£743\.89/.test(hero), hero.slice(0, 200));
+    ok('After your budgets £743.89 (worked out by hand)', /£743\.89/.test(hero), hero.slice(0, 200));
     ok('…and it says "right on your plan", not "below"', /Right on your plan of £743\.89/.test(hero) && !/below/.test(hero), hero);
     ok('plan line names the bills outside a budget', /bills outside a budget £897\.71/.test(hero), hero);
-    await page.click('#view-money [data-action="mn-tab"][data-tab="expenses"]'); await page.waitForTimeout(250); await page.click('#view-money [data-action="mn-tab"][data-tab="budget"]'); await page.waitForTimeout(300);
     const sum = (await page.textContent('#view-money .mn-sum')).replace(/\s+/g, ' ');
-    ok('Categories: no "Over budget" when every budget has money left (rent has no budget)', /Left to spend\s*£432\.61/.test(sum) && !/Over budget/.test(sum), sum);
+    ok('Categories: no "Over budget" when every budget has money left (rent has no budget)', /Budget left\s*£432\.61/.test(sum) && !/Over budget/.test(sum), sum);
     ok('Categories: says how much is in categories with no budget (£897.71)', /£897\.71 is in categories with no budget/.test(sum), sum);
     const h = await page.evaluate(() => document.querySelector('#view-money .mn-month__dates').getBoundingClientRect().height);
     ok('"Change dates" is at least 24px tall to tap', h >= 24, h);

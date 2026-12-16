@@ -43,11 +43,12 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   ok('Due in the next 7 days holds Energy', /Due in the next 7 days/.test(txt) && /Due in 3 days/.test(txt));
   ok('Later group holds Phone', /Later/.test(txt));
 
-  // amount
-  await page.click('.mn-row:has-text("Energy") [data-action="mn-amount"]'); await page.waitForSelector('#m-money.is-open');
-  await page.fill('#mnAmount', 'abc'); await page.click('#mnForm button[type=submit]');
-  ok('bad amount is refused with a message', /Enter an amount/.test(await page.textContent('#mnAmountError')));
-  await page.fill('#mnAmount', '120.5'); await page.click('#mnForm button[type=submit]'); await page.waitForTimeout(400);
+  // amount (0.73.0, spec change: the amount button opens Edit bill; the separate amount sheet is gone)
+  await page.click('#view-money .mn-row:has-text("Energy") [data-action="mn-amount"]'); await page.waitForSelector('#m-reminder.is-open');
+  ok('the amount button opens Edit bill with the amount field focused', await page.evaluate(() => new Promise((r) => setTimeout(() => r(document.activeElement && document.activeElement.id === 'reminderAmount'), 150))));
+  await page.fill('#reminderAmount', 'abc'); await page.click('#reminderSave');
+  ok('bad amount is refused with a message', /Enter an amount/.test(await page.textContent('#reminderAmountError')));
+  await page.fill('#reminderAmount', '120.5'); await page.click('#reminderSave'); await page.waitForTimeout(400);
   ok('amount shows on the bill as £120.50', /£120\.50/.test(await page.textContent('.mn-row:has-text("Energy")')));
   const rec = await page.evaluate(() => DAYMATE.Store.state.household.filter((h) => h.kind === 'amount').map((h) => h.pence));
   ok('stored as pence in a household amount record', rec.length === 1 && rec[0] === 12050, JSON.stringify(rec));
@@ -55,17 +56,17 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   ok('summary: £120.50 still to pay, 2 bills have no amount', /£120\.50/.test(await page.textContent('.mn-sum')) && /2 have no amount yet/.test(await page.textContent('.mn-sum')), await page.textContent('.mn-sum'));
 
   // change then remove
-  await page.click('.mn-row:has-text("Energy") [data-action="mn-amount"]'); await page.waitForSelector('#m-money.is-open');
-  ok('editing shows the existing amount', (await page.inputValue('#mnAmount')) === '120.50');
-  await page.fill('#mnAmount', '99'); await page.click('#mnForm button[type=submit]'); await page.waitForTimeout(300);
+  await page.click('#view-money .mn-row:has-text("Energy") [data-action="mn-amount"]'); await page.waitForSelector('#m-reminder.is-open');
+  ok('editing shows the existing amount', (await page.inputValue('#reminderAmount')) === '120.50');
+  await page.fill('#reminderAmount', '99'); await page.click('#reminderSave'); await page.waitForTimeout(300);
   ok('amount updated in place (still one record)', await page.evaluate(() => { const a = DAYMATE.Store.state.household.filter((h) => h.kind === 'amount'); return a.length === 1 && a[0].pence === 9900; }));
 
   // paid
   await page.click('.mn-row:has-text("Energy") [data-action="mn-paid"]'); await page.waitForTimeout(500);
   ok('ticking a bill moves it to Paid', !!(await page.$('.mn-sec--paid')) && /Paid so far[\s\S]*£99\.00/.test(await page.textContent('.mn-sum')), await page.textContent('.mn-sum'));
-  await page.click('.mn-row:has-text("Energy") [data-action="mn-amount"]'); await page.waitForSelector('#m-money.is-open');
-  await page.click('#mnClear'); await page.waitForTimeout(300);
-  ok('Remove clears the amount', await page.evaluate(() => DAYMATE.Store.state.household.filter((h) => h.kind === 'amount').length === 0));
+  await page.click('#view-money .mn-row:has-text("Energy") [data-action="mn-amount"]'); await page.waitForSelector('#m-reminder.is-open');
+  await page.fill('#reminderAmount', ''); await page.click('#reminderSave'); await page.waitForTimeout(300);
+  ok('Clearing the amount in Edit bill removes it', await page.evaluate(() => DAYMATE.Store.state.household.filter((h) => h.kind === 'amount').length === 0));
 
   // add a bill opens the reminder sheet set to Bill
   await page.click('#view-money [data-action="mn-add"][data-dir="out"]'); await page.waitForSelector('#m-mnadd.is-open');
@@ -121,7 +122,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   ok('bad spending amount refused', /Enter an amount/.test(await page.textContent('#mnSpError')));
   await page.fill('#mnSpAmount', '165'); await page.selectOption('#mnSpCat', 'food'); await page.fill('#mnSpNote', 'Tesco shop'); await page.click('#mnSpForm button[type=submit]'); await page.waitForTimeout(500);
   ok('spending shows in the category, with its share', /£165\.00/.test(await foodRow()) && /£35\.00 left/.test(await foodRow()) && /100%/.test(await foodRow()), await foodRow());
-  ok('summary: spent £165.00, left £35.00', /£165\.00/.test(await page.textContent('.mn-sum')) && /Left to spend/.test(await page.textContent('.mn-sum')));
+  ok('summary: spent £165.00, left £35.00', /£165\.00/.test(await page.textContent('.mn-sum')) && /Budget left/.test(await page.textContent('.mn-sum')) /* 0.73.0 name */);
   ok('the doughnut total matches the categories', /£165\.00/.test(await page.textContent('.mn-donut__mid')));
   await page.click('[data-action="mn-spend-new"]'); await page.waitForSelector('#m-spend.is-open'); await page.fill('#mnSpAmount', '50'); await page.click('#mnSpForm button[type=submit]'); await page.waitForTimeout(500);
   ok('overspending flips the category to over', await page.evaluate(() => document.querySelector('.mn-cat[data-cat="food"]').classList.contains('mn-cat--over')) && /over/.test(await foodRow()));

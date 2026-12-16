@@ -1,4 +1,4 @@
-/* 0.69.0 Money: the money you actually have vs expected pay, on the real app (fixed date Fri 18 Dec 2026, 10:00).
+/* 0.69.0 Money (0.73.0 names: Coming in, By payday, by then): the money you actually have vs expected pay, on the real app (fixed date Fri 18 Dec 2026, 10:00).
    Household: Wages £1,500 on the 1st (monthly); Carer's allowance £86.45 every Friday (4, 11, 18, 25 Dec); rent £600 paid
    on the 3rd; energy £100 due on the 20th; £50 of food logged; food budget £300. Premium.
    By hand: You have now = 1,500 + 86.45 × 2 (4 + 11 Dec) − 600 − 50 = £1,022.90. Expected = 18 + 25 Dec = £172.90.
@@ -44,21 +44,22 @@ const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursiv
     await go(page, '#/money');
     let have = await txt(page, '#view-money .mn-hero--have');
     ok('1. expected Carer’s allowance isn’t in money you have: You have now £1,022.90', /You have now ?£1,022\.90/.test(have), have);
-    ok('…Expected +£172.90 (next: Carer’s allowance today + 1 more) and Projected by payday £1,095.80, called a forecast', /Expected ?\+£172\.90/.test(have) && /Carer’s allowance Fri 18 Dec \+ 1 more/.test(have) && /Projected by payday ?£1,095\.80/.test(have) && /forecast/i.test(have), have);
-    ok('the three figures come first, Spare after budget follows as the month’s plan', await page.evaluate(() => { const h = document.querySelector('#view-money .mn-hero--have'), s = document.querySelector('#view-money .mn-hero--spare'); return !!h && !!s && !!(h.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING); }) && /the month’s plan/.test(await txt(page, '#view-money .mn-hero--spare')));
-    ok('"How it’s worked out" adds up: 1,672.90 in − 600 − 50 = 1,022.90; − 100 + 172.90 = 1,095.80', /Pay that arrived since 1 Dec ?\+£1,672\.90 ?Bills paid ?-£600\.00 ?Spending logged ?-£50\.00 ?You have now ?£1,022\.90 ?Bills still to pay by 31 Dec ?-£100\.00 ?Expected pay by 31 Dec ?\+£172\.90 ?Projected by payday ?£1,095\.80/.test(have), have);
+    ok('…Expected +£172.90 (next: Carer’s allowance today + 1 more) and Projected by payday £1,095.80, called a forecast', /Coming in ?\+£172\.90/.test(have) && /Carer’s allowance Fri 18 Dec \+ 1 more/.test(have) && /By payday ?£1,095\.80/.test(have) && /forecast/i.test(have), have);
+    // 0.73.0 (spec change): Overview is about cash: the budget figure moved to Categories, and the Money in / Left card is gone
+    ok('Overview leads with the three cash figures, with no budget figure or repeated Left card', await page.evaluate(() => !!document.querySelector('#view-money .mn-hero--have') && !document.querySelector('#view-money .mn-page[data-tab="overview"] .mn-hero--spare') && !document.querySelector('#view-money .mn-ov')));
+    ok('"How it’s worked out" adds up: 1,672.90 in − 600 − 50 = 1,022.90; − 100 + 172.90 = 1,095.80', /Pay that arrived since 1 Dec ?\+£1,672\.90 ?Bills paid ?-£600\.00 ?Spending logged ?-£50\.00 ?You have now ?£1,022\.90 ?Bills still to pay by 31 Dec ?-£100\.00 ?Pay still coming by 31 Dec ?\+£172\.90 ?By payday ?£1,095\.80/.test(have), have);
     const ask = await txt(page, '#view-money .mn-ask');
     ok('on the day it’s due Hivora asks "Did it arrive?"', /Did Carer’s allowance arrive\? ?£86\.45 expected today/.test(ask) && /Yes, it arrived/.test(ask) && /Different amount/.test(ask) && /Not yet/.test(ask), ask);
     const row18 = await txt(page, '#view-money .mn-tl__row--in[data-date="2026-12-18"]'), row20 = await txt(page, '#view-money .mn-tl__row--out[data-date="2026-12-20"]'), row25 = await txt(page, '#view-money .mn-tl__row--in[data-date="2026-12-25"]');
-    ok('2 + 3. timeline: the 18th is "Expected" and the projection goes up by £86.45 on it (£1,109.35 projected)', /Expected/.test(row18) && /£1,109\.35 projected/.test(row18), row18);
-    ok('8. energy comes off on the 20th (£1,009.35 projected), the 25th adds £86.45 (£1,095.80 projected)', /£1,009\.35 projected/.test(row20) && /Expected/.test(row25) && /£1,095\.80 projected/.test(row25), `${row20} | ${row25}`);
-    ok('timeline head calls it a projected balance', /Projected balance after each one/.test(await txt(page, '#view-money .mn-tl__head')));
+    ok('2 + 3. timeline: the 18th is "Expected" and the projection goes up by £86.45 on it (£1,109.35 projected)', /Expected/.test(row18) && /£1,109\.35 by then/.test(row18), row18);
+    ok('8. energy comes off on the 20th (£1,009.35 projected), the 25th adds £86.45 (£1,095.80 projected)', /£1,009\.35 by then/.test(row20) && /Expected/.test(row25) && /£1,095\.80 by then/.test(row25), `${row20} | ${row25}`);
+    ok('timeline head calls it a projected balance', /Your balance after each one/.test(await txt(page, '#view-money .mn-tl__head')));
     await shot(page, 'received-before-dark-390');
 
     // 4. confirm: exactly once
     await page.click('#view-money .mn-ask [data-action="mn-pay-got"]'); await page.waitForTimeout(400);
     have = await txt(page, '#view-money .mn-hero--have');
-    ok('4. "Yes, it arrived": You have now goes up by £86.45 (£1,109.35); expected £86.45; projection unchanged', /You have now ?£1,109\.35/.test(have) && /Expected ?\+£86\.45/.test(have) && /Projected by payday ?£1,095\.80/.test(have), have);
+    ok('4. "Yes, it arrived": You have now goes up by £86.45 (£1,109.35); expected £86.45; projection unchanged', /You have now ?£1,109\.35/.test(have) && /Coming in ?\+£86\.45/.test(have) && /By payday ?£1,095\.80/.test(have), have);
     let c = await ca(page);
     ok('…recorded once on the pay (got[2026-12-18] = £86.45) and the question goes away', c.got && Object.keys(c.got).length === 1 && c.got['2026-12-18'].p === 8645 && !(await page.$('#view-money .mn-ask')), JSON.stringify(c.got));
     ok('…the timeline says Received, the balance there is now real', /Received/.test(await txt(page, '#view-money .mn-tl__row--in[data-date="2026-12-18"]')) && /£1,109\.35 now/.test(await txt(page, '#view-money .mn-tl__row--in[data-date="2026-12-18"]')), await txt(page, '#view-money .mn-tl__row--in[data-date="2026-12-18"]'));
@@ -72,7 +73,7 @@ const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursiv
     ok('can’t say it arrived on a day still to come', /today or earlier/.test(await txt(page, '#mnPiError')) && await page.isVisible('#m-payin'));
     await page.fill('#mnPiDate', '2026-12-18'); await page.fill('#mnPiAmount', '80'); await page.click('#mnPiForm button[type=submit]'); await page.waitForTimeout(450);
     have = await txt(page, '#view-money .mn-hero--have');
-    ok('£80 arrived instead: You have now £1,102.90, projection £1,089.35', /You have now ?£1,102\.90/.test(have) && /Projected by payday ?£1,089\.35/.test(have), have);
+    ok('£80 arrived instead: You have now £1,102.90, projection £1,089.35', /You have now ?£1,102\.90/.test(have) && /By payday ?£1,089\.35/.test(have), have);
     ok('…timeline says what came in and what was expected', /Received \(expected £86\.45\)/.test(await txt(page, '#view-money .mn-tl__row--in[data-date="2026-12-18"]')) && /\+£80\.00/.test(await txt(page, '#view-money .mn-tl__row--in[data-date="2026-12-18"]')));
 
     // back to expected, then "Not yet"
@@ -87,7 +88,7 @@ const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursiv
     await page.click('#view-money .mn-tl__row--in[data-date="2026-12-18"] [data-action="mn-pay-open"]'); await page.waitForSelector('#m-payin.is-open');
     await page.click('#mnPiMissed'); await page.waitForTimeout(450);
     have = await txt(page, '#view-money .mn-hero--have');
-    ok('"It didn’t come": out of expected (+£86.45 left: the 25th) and the projection (£1,009.35), money you have unchanged', /You have now ?£1,022\.90/.test(have) && /Expected ?\+£86\.45/.test(have) && /Projected by payday ?£1,009\.35/.test(have), have);
+    ok('"It didn’t come": out of expected (+£86.45 left: the 25th) and the projection (£1,009.35), money you have unchanged', /You have now ?£1,022\.90/.test(have) && /Coming in ?\+£86\.45/.test(have) && /By payday ?£1,009\.35/.test(have), have);
     ok('…the timeline shows it struck through as "Didn’t come"', /Didn’t come/.test(await txt(page, '#view-money .mn-tl__row--in[data-date="2026-12-18"]')) && !!(await page.$('#view-money .mn-tl__row--in[data-date="2026-12-18"] s')));
 
     // income tab
@@ -101,7 +102,7 @@ const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursiv
     await page.fill('#mnIcAmount', '90'); await page.click('#mnIcForm button[type=submit]'); await page.waitForTimeout(450);
     await page.click('[data-action="mn-tab"][data-tab="overview"]'); await page.waitForTimeout(350);
     have = await txt(page, '#view-money .mn-hero--have');
-    ok('6. editing the pay to £90: expected +£90.00, this month’s payments follow (1,500 + 180 − 650 = £1,030.00), projection £1,020.00', /Expected ?\+£90\.00/.test(have) && /You have now ?£1,030\.00/.test(have) && /Projected by payday ?£1,020\.00/.test(have), have);
+    ok('6. editing the pay to £90: expected +£90.00, this month’s payments follow (1,500 + 180 − 650 = £1,030.00), projection £1,020.00', /Coming in ?\+£90\.00/.test(have) && /You have now ?£1,030\.00/.test(have) && /By payday ?£1,020\.00/.test(have), have);
     c = await ca(page);
     ok('…the "didn’t come" answer for the 18th survives the edit', c.got && c.got['2026-12-18'] && c.got['2026-12-18'].p === 0, JSON.stringify(c.got));
 
@@ -115,7 +116,7 @@ const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursiv
     await page.click('.mn-row:has-text("Carer") [data-action="mn-income-edit"]'); await page.waitForSelector('#m-income.is-open'); await page.click('#mnIcDelete'); await page.waitForTimeout(400);
     await page.click('[data-action="mn-tab"][data-tab="overview"]'); await page.waitForTimeout(350);
     have = await txt(page, '#view-money .mn-hero--have');
-    ok('7. deleting the pay removes it from expected and the forecast (Expected +£0.00, projection £750.00)', /Expected ?\+£0\.00/.test(have) && /You have now ?£850\.00/.test(have) && /Projected by payday ?£750\.00/.test(have) && !(await page.$('#view-money .mn-tl__row--in[data-date="2026-12-25"]')), have);
+    ok('7. deleting the pay removes it from expected and the forecast (Expected +£0.00, projection £750.00)', /Coming in ?\+£0\.00/.test(have) && /You have now ?£850\.00/.test(have) && /By payday ?£750\.00/.test(have) && !(await page.$('#view-money .mn-tl__row--in[data-date="2026-12-25"]')), have);
     ok('no page errors', !errors.length, errors.join(' | '));
     await ctx.close();
   }

@@ -49,10 +49,10 @@ const closeAll = async (page) => { await page.keyboard.press('Escape'); await pa
       await page.focus('#orbBtn'); await page.keyboard.press('Enter'); await page.waitForTimeout(500); await page.focus('#orbQuickAdd'); await page.keyboard.press('Enter'); await page.waitForTimeout(600);
       ok('keyboard: Enter opens the sheet', await page.isVisible('#m-quickadd'));
       ok('keyboard: focus moves into the sheet', await page.evaluate(() => !!document.activeElement.closest('#m-quickadd')));
-      ok('sheet lists all 7 options', (await page.$$('#qaGrid .qa-tile')).length === 7);
+      ok('sheet lists all 10 options (0.73.0: + Spending, Bill, Pay)', (await page.$$('#qaGrid .qa-tile')).length === 10);
       ok('Orb hidden while a sheet is open', await page.evaluate(() => getComputedStyle(document.getElementById('orbBtn')).visibility === 'hidden'));
       const names = await page.$$eval('#qaGrid strong', (n) => n.map((x) => x.textContent));
-      ok('option names', ['Appointment', 'Task', 'Reminder', 'Shopping item', 'Household chore', 'Note'].every((x, i) => names[i] === x) && /AI/.test(names[6]), names.join('|'));
+      ok('option names', ['Appointment', 'Task', 'Reminder', 'Shopping item', 'Spending', 'Bill', 'Pay', 'Household chore', 'Note'].every((x, i) => names[i] === x) && /AI/.test(names[9]), names.join('|'));
       ok('tiles are >= 44px tall', await page.evaluate(() => [...document.querySelectorAll('.qa-tile')].every((t) => t.getBoundingClientRect().height >= 44)));
       await page.keyboard.press('Escape'); await page.waitForTimeout(500);
       ok('Escape closes; focus returns to the button', !(await page.isVisible('#m-quickadd')) && await page.evaluate(() => document.activeElement.id === 'orbBtn'), await page.evaluate(() => document.activeElement.outerHTML.slice(0, 80) + ' vis=' + !document.getElementById('m-quickadd').hidden));
@@ -70,6 +70,14 @@ const closeAll = async (page) => { await page.keyboard.press('Escape'); await pa
       await pick('shopping'); ok('Shopping → shopping list with input focused', await page.isVisible('#m-shopping') && await page.evaluate(() => document.activeElement.id === 'shoppingInput'));
       await page.fill('#shoppingInput', 'Milk'); await page.press('#shoppingInput', 'Enter'); await page.waitForTimeout(400);
       ok('Shopping item saved', await page.evaluate(() => DAYMATE.Store.state.shopping.some((s) => /milk/i.test(s.name || s.title || ''))));
+      await closeAll(page);
+      // 0.73.0: money from anywhere
+      await pick('bill'); ok('Bill → Money quick add on Money out', await page.isVisible('#m-mnadd') && await page.evaluate(() => document.querySelector('input[name="mnAddDir"]:checked').value === 'out'));
+      await closeAll(page);
+      await pick('pay'); ok('Pay → Money quick add on Money in', await page.isVisible('#m-mnadd') && await page.evaluate(() => document.querySelector('input[name="mnAddDir"]:checked').value === 'in'));
+      await closeAll(page);
+      const prem = await page.evaluate(() => DAYMATE.Entitlements.has('budgeting'));
+      await pick('spend'); ok(`Spending → ${prem ? 'Add spending' : 'the Premium sheet (spending is Premium for now)'}`, prem ? await page.isVisible('#m-spend') : await page.isVisible('#m-premium'));
       await closeAll(page);
       await pick('chore'); ok('Chore → Household sheet (chore)', await page.isVisible('#m-household'));
       const kindOf = () => page.evaluate(() => { const m = document.getElementById('m-household'); const on = m.querySelector('[aria-checked="true"], input:checked, .is-on'); return (on && (on.dataset.kind || on.value || on.textContent)) || m.innerText.slice(0, 80); });

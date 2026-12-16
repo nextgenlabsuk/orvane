@@ -3127,3 +3127,13 @@ html[data-ui-lt340] .qa-grid { grid-template-columns: 1fr; }
    iPhone Safari zooms the page into any field under 16px. The quick-add boxes (shopping list, saved lists, tasks), the
    Planner date jump and Settings search followed Display size / Text size down to 11.5px. Pinch-zoom stays allowed. */
 .quickadd__input, .pl-jump__in, .sp-search input, #hubSearch { font-size: max(16px, calc(16 * var(--fpx))); }
+
+/* ---------- 0.77.0 — Saved list → Add to meals (day + meal picker inside the card) ---------- */
+.slpick { display: flex; flex-direction: column; gap: calc(8 * var(--spx)); width: 100%; }
+.slpick__q { margin: 0; font-weight: 650; font-size: calc(14.5 * var(--fpx)); }
+.slpick__days { display: flex; flex-wrap: wrap; gap: calc(6 * var(--spx)); }
+.slpick__slots { display: flex; gap: calc(6 * var(--spx)); }
+.slpick__day, .slpick__slot { min-height: calc(40 * var(--px)); padding: 0 calc(12 * var(--spx)); border-radius: 999px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: calc(13.5 * var(--fpx)); font-weight: 600; cursor: pointer; }
+.slpick__slot { flex: 1; }
+.slpick__day.is-on, .slpick__slot.is-on { background: var(--grad-accent); color: var(--on-accent); border-color: transparent; }
+.slpick__note { margin: 0; font-size: calc(13 * var(--fpx)); color: var(--gold-text); font-weight: 600; }

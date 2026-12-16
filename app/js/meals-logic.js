@@ -104,3 +104,20 @@ export function mealIngredients(meals, plan, shopping) {
   const listed = new Set((shopping || []).filter((i) => i && !i.checked && !i.deletedAt).map((i) => norm(i.name)));
   return r.ingredients.map((name) => ({ name, onList: listed.has(norm(name)) }));
 }
+
+/* ---- 0.77.0: a saved shopping list → a meal on the planner ---- */
+/** What adding saved shopping list `list` ({ name, items: [{ name }] }) as `slot` on `date` does:
+ *  recipe: the saved meal with that name, made if missing (ingredients = the list's items), or given the list's items if
+ *          it has none yet; a saved meal that already has ingredients keeps them (the person may have tuned them).
+ *  plan:   the meal on the day; replaces whatever is in that slot (`replaces` = its title, so the screen can say so). */
+export function listToMeal(meals, list, date, slot) {
+  const title = clean(list && list.name, 80);
+  if (!title || !DATE_RE.test(String(date || '')) || !SLOT_KEYS.includes(slot)) return null;
+  const ingredients = cleanIngredients(((list && list.items) || []).map((i) => i && i.name));
+  const found = findRecipe(meals, title);
+  const recipe = !found ? { action: 'add', rec: normalise({ kind: 'recipe', title, note: '', ingredients }) }
+    : !found.ingredients.length && ingredients.length ? { action: 'fill', id: found.id, rec: { ingredients } }
+    : { action: 'keep', id: found.id };
+  const cur = dayPlan(meals, date)[slot];
+  return { recipe, plan: { action: cur ? 'replace' : 'add', id: cur ? cur.id : '', rec: normalise({ kind: 'plan', title, note: '', date, slot, recipeId: found ? found.id : '' }) }, replaces: cur && cur.title.toLowerCase() !== title.toLowerCase() ? cur.title : '' };
+}

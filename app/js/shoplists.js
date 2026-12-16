@@ -6,6 +6,7 @@
    ========================================================================== */
 import { SHOP_CATEGORIES, parseItem, catLabel } from './shopping-logic.js';
 import { LIMITS, planAdd, itemsFromShopping, uniqueName, cleanItems, nameKey } from './shoplists-logic.js';
+import { listToMeal, SLOTS, slotName, addDays, ymd, dayPlan } from './meals-logic.js';
 
 export function initShoplists(DM) {
   const { Store, UI, Modal, confirmDialog } = DM;
@@ -14,7 +15,7 @@ export function initShoplists(DM) {
   const editor = $('#m-shoplist'), body = $('#slBody');
   if (!shopSheet || !form || !editor || !body) return;
 
-  const ui = { prompt: '', openId: '', editItem: '', editorPrompt: false, fresh: false };
+  const ui = { prompt: '', openId: '', editItem: '', editorPrompt: false, fresh: false, meal: null };   // meal: { id, date, slot } while picking a day
   const lists = () => Store.state.shoplists.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
   const get = (id) => Store.get('shoplists', id);
   const count = (n) => plural(n, 'item', 'items');
@@ -93,7 +94,8 @@ export function initShoplists(DM) {
   function card(l) {
     const chips = l.items.slice(0, 4).map((it) => `<button type="button" class="slchip" data-action="sl-add-item" data-item="${esc(it.id)}" aria-label="Add ${esc(it.name)} to shopping list">${icon('plus')}<span>${esc(it.name)}</span></button>`).join('');
     const more = l.items.length > 4 ? `<button type="button" class="slchip slchip--more" data-action="sl-open" aria-label="See all ${l.items.length} items">+${l.items.length - 4} more</button>` : '';
-    let actions = `<button type="button" class="btn btn--primary btn--sm" data-action="sl-add">${icon('plus')}Add to shopping list</button><button type="button" class="btn btn--ghost btn--sm" data-action="sl-open">View / edit</button>`;
+    let actions = `<button type="button" class="btn btn--primary btn--sm" data-action="sl-add">${icon('plus')}Add to shopping list</button><button type="button" class="btn btn--ghost btn--sm" data-action="sl-open">View / edit</button><button type="button" class="btn btn--ghost btn--sm" data-action="sl-meal">${icon('calendar')}Add to meals</button>`;
+    if (ui.meal && ui.meal.id === l.id) actions = mealPicker(l);
     if (ui.prompt === l.id) {
       const dupes = planAdd(l.items, Store.state.shopping, 'new').dupes;
       actions = `<p class="slcard__ask" role="status">${plural(dupes, 'item is', 'items are')} already on your list.</p>
@@ -103,6 +105,32 @@ export function initShoplists(DM) {
       ${l.items.length ? `<div class="slcard__chips">${chips}${more}</div>` : '<p class="slcard__empty">No items yet</p>'}
       <div class="slcard__actions">${actions}</div></li>`;
   }
+  /* 0.77.0: a saved list → a meal on the planner (pick a day this week and a meal; dinner first) */
+  const today = () => ymd(new Date());
+  const dayLabel = (d, i) => (i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }));
+  const longDay = (d) => (d === today() ? 'today' : d === addDays(today(), 1) ? 'tomorrow' : new Date(`${d}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' }));
+  function mealPicker(l) {
+    const m = ui.meal, t = today(), plan = listToMeal(Store.state.meals || [], l, m.date, m.slot);
+    const days = Array.from({ length: 7 }, (_, i) => addDays(t, i)).map((d, i) => `<button type="button" class="slpick__day${d === m.date ? ' is-on' : ''}" data-action="sl-meal-day" data-date="${d}" aria-pressed="${d === m.date}">${esc(dayLabel(d, i))}</button>`).join('');
+    const slots = SLOTS.map(([k, n]) => `<button type="button" class="slpick__slot${k === m.slot ? ' is-on' : ''}" data-action="sl-meal-slot" data-slot="${k}" aria-pressed="${k === m.slot}">${n}</button>`).join('');
+    return `<div class="slpick" role="group" aria-label="Add ${esc(l.name)} to meals">
+      <p class="slpick__q">Which day?</p><div class="slpick__days">${days}</div>
+      <div class="slpick__slots" role="group" aria-label="Which meal">${slots}</div>
+      ${plan && plan.replaces ? `<p class="slpick__note" role="status">Replaces ${esc(plan.replaces)}.</p>` : ''}
+      <div class="slcard__row"><button type="button" class="btn btn--primary btn--sm" data-action="sl-meal-go">Add to ${esc(longDay(m.date))}’s ${esc(slotName(m.slot).toLowerCase())}</button><button type="button" class="btn btn--ghost btn--sm" data-action="sl-meal-cancel">Cancel</button></div></div>`;
+  }
+  const refocus = (sel) => { const b = ui.meal && section.querySelector(`[data-id="${CSS.escape(ui.meal.id)}"] ${sel}`); if (b) b.focus(); };
+  function addAsMeal(l) {
+    const m = ui.meal, r = listToMeal(Store.state.meals || [], l, m.date, m.slot); if (!r) return;
+    let recipeId = r.recipe.id;
+    if (r.recipe.action === 'add') recipeId = Store.add('meals', r.recipe.rec).id;
+    else if (r.recipe.action === 'fill') Store.update('meals', r.recipe.id, r.recipe.rec);
+    const rec = { ...r.plan.rec, recipeId };
+    if (r.plan.action === 'replace') Store.update('meals', r.plan.id, rec); else Store.add('meals', rec);
+    ui.meal = null; draw();
+    UI.toast(`${l.name} added to ${longDay(m.date)}’s ${slotName(m.slot).toLowerCase()}`);
+  }
+
   function drawSection() {
     const ls = lists();
     section.innerHTML = `<div class="saved__head"><h3 id="savedTitle">Saved lists</h3>
@@ -196,13 +224,18 @@ export function initShoplists(DM) {
     if (l && ui.fresh && !l.items.length && /^New list( \d+)?$/.test(l.name)) Store.remove('shoplists', l.id);
     ui.openId = ''; ui.editItem = ''; ui.editorPrompt = false; ui.fresh = false; draw();
   }).observe(editor, { attributes: true, attributeFilter: ['hidden'] });
-  new MutationObserver(() => { if (shopSheet.hidden) { ui.prompt = ''; } else draw(); }).observe(shopSheet, { attributes: true, attributeFilter: ['hidden'] });
+  new MutationObserver(() => { if (shopSheet.hidden) { ui.prompt = ''; ui.meal = null; } else draw(); }).observe(shopSheet, { attributes: true, attributeFilter: ['hidden'] });
 
   function draw() { drawSection(); if (!editor.hidden) drawEditor(); }
   DM.onRender(() => { if (!shopSheet.hidden || !editor.hidden || (DM.shopOnPage && DM.shopOnPage())) draw(); });
   drawSection();
 
   DM.registerActions({
+    'sl-meal': (el) => { const id = cardId(el); ui.prompt = ''; ui.meal = id ? { id, date: today(), slot: 'dinner' } : null; draw(); const f = section.querySelector(`[data-id="${CSS.escape(id)}"] .slpick__day.is-on`); if (f) f.focus(); },
+    'sl-meal-day': (el) => { if (ui.meal) { ui.meal.date = el.dataset.date; draw(); refocus(`[data-date="${el.dataset.date}"]`); } },
+    'sl-meal-slot': (el) => { if (ui.meal) { ui.meal.slot = el.dataset.slot; draw(); refocus(`[data-slot="${el.dataset.slot}"]`); } },
+    'sl-meal-cancel': () => { ui.meal = null; draw(); },
+    'sl-meal-go': () => { const l = ui.meal && get(ui.meal.id); if (l) addAsMeal(l); },
     'sl-save-current': () => saveCurrent(),
     'sl-new': () => newList(),
     'sl-add': (el) => addList(curList(el)),

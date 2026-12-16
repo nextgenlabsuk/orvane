@@ -53,8 +53,14 @@ const fields = (page) => page.evaluate(() => [...document.querySelectorAll('inpu
       await go(page, '#/household/shopping');
       // open everything that has fields: a saved list with an item being edited, and a shopping item being edited
       await page.$eval('#view-household [data-action="sl-new"]', (b) => b.click()); await page.waitForSelector('#m-shoplist.is-open');
-      await page.fill('#slAddInput', 'milk'); await page.press('#slAddInput', 'Enter'); await page.waitForTimeout(150);
-      await page.$eval('#m-shoplist [data-action="sl-item-edit"]', (b) => b.click()); await page.waitForTimeout(150);
+      // the sheet moves the cursor to List name a moment after opening (two short timers). Under the test clock those can
+      // land in the middle of typing, so let them finish and check the text went where it should (a test-only race).
+      await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'slName', null, { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(300);
+      for (let i = 0; i < 3; i++) { await page.fill('#slAddInput', 'milk'); if ((await page.inputValue('#slAddInput')) === 'milk') break; await page.waitForTimeout(300); }
+      await page.press('#slAddInput', 'Enter');
+      await page.waitForSelector('#m-shoplist [data-action="sl-item-edit"]', { state: 'attached', timeout: 10000 });
+      await page.$eval('#m-shoplist [data-action="sl-item-edit"]', (b) => b.click()); await page.waitForSelector('#m-shoplist .is-editing', { timeout: 10000 });
       const inSheet = await fields(page);
       await page.evaluate(() => DAYMATE.Modal.close('m-shoplist')); await page.waitForTimeout(300);
       await page.$eval('#view-household #shoppingList [data-action="shop-qty-open"]', (b) => b.click()); await page.waitForTimeout(150);
@@ -75,6 +81,7 @@ const fields = (page) => page.evaluate(() => [...document.querySelectorAll('inpu
     await go(page, '#/household/shopping');
     // B1–2: a list called Test Shopping with "2 litres of milk"
     await page.$eval('#view-household [data-action="sl-new"]', (b) => b.click()); await page.waitForSelector('#m-shoplist.is-open');
+    await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'slName', null, { timeout: 5000 }).catch(() => {});
     await page.fill('#slName', 'Test Shopping'); await page.press('#slName', 'Enter'); await page.waitForTimeout(150);
     await page.fill('#slAddInput', '2 litres of milk'); await page.press('#slAddInput', 'Enter'); await page.waitForTimeout(150);
     await page.evaluate(() => DAYMATE.Modal.close('m-shoplist')); await page.waitForTimeout(350);

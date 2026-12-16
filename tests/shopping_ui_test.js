@@ -38,13 +38,16 @@ const add = async (page, t) => { await page.fill('#shoppingInput', t); await pag
     await page.fill('#shoppingInput', '');
     await add(page, 'MILK'); ok(`${tag}: duplicate (case-insensitive) is refused`, (await page.evaluate(() => DAYMATE.Store.state.shopping.filter((i) => /^milk$/i.test(i.name)).length)) === 1);
     // edit
-    await page.click('#shoppingList [data-action="edit-shop"] >> text=Bananas');
-    ok(`${tag}: tapping an item opens inline edit`, await page.isVisible('#shoppingList .is-editing'));
+    // 0.74.0 (spec change): tapping an item asks How many?; the full edit is "Change name, amount or aisle"
+    await page.click('#shoppingList [data-action="shop-qty-open"] >> text=Bananas'); await page.waitForTimeout(150);
+    ok(`${tag}: tapping an item asks How many?`, await page.isVisible('#shoppingList .shop__qtybox'));
+    await page.click('#shoppingList .shop__qtyedit');
+    ok(`${tag}: …and "Change name, amount or aisle" opens inline edit`, await page.isVisible('#shoppingList .is-editing'));
     await page.fill('#shoppingList .is-editing [data-f=name]', 'Bananas (ripe)'); await page.fill('#shoppingList .is-editing [data-f=quantity]', '6'); await page.selectOption('#shoppingList .is-editing [data-f=category]', 'pantry');
     await page.press('#shoppingList .is-editing [data-f=quantity]', 'Enter'); await page.waitForTimeout(100);
     const b = await page.evaluate(() => DAYMATE.Store.state.shopping.find((i) => /ripe/.test(i.name)));
     ok(`${tag}: edit saved name, quantity and aisle`, b && b.quantity === '6' && b.category === 'pantry', JSON.stringify(b));
-    await page.click('#shoppingList [data-action="edit-shop"] >> text=mince'); await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+    await page.click('#shoppingList [data-action="shop-qty-open"] >> text=mince'); await page.waitForTimeout(150); await page.click('#shoppingList .shop__qtyedit'); await page.keyboard.press('Escape'); await page.waitForTimeout(100);
     ok(`${tag}: Escape cancels edit without closing the sheet`, !(await page.isVisible('#shoppingList .is-editing')) && await page.isVisible('#m-shopping .sheet'));
     // tick -> trolley group
     await page.click('#shoppingList li:has-text("mince") .check'); await page.waitForTimeout(100);

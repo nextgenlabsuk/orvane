@@ -5,6 +5,7 @@
      • Today's schedule (a timeline of what's on today, with "next up")
      • Shopping list overview
    ========================================================================== */
+import { qtyLabel } from './shopping-logic.js';
 import { getPref } from './prefs.js';
 import { sizeOf, isTall } from './homewidgets.js';
 
@@ -66,7 +67,7 @@ export function initDashboard(DM) {
     const done = all.length - left.length;
     const pct = all.length ? Math.round((done / all.length) * 100) : 0;
     const body = left.length
-      ? `<ul class="shopmini">${left.slice(0, shopMax()).map((i) => `<li>${icon('basket')}<span>${esc(i.name)}</span>${i.quantity ? `<em class="shopmini__qty">${esc(i.quantity)}</em>` : ''}</li>`).join('')}</ul>
+      ? `<ul class="shopmini">${left.slice(0, shopMax()).map((i) => `<li>${icon('basket')}<span>${esc(i.name)}</span>${i.quantity ? `<em class="shopmini__qty">${esc(qtyLabel(i.quantity))}</em>` : ''}</li>`).join('')}</ul>
          ${left.length > shopMax() ? `<p class="shopmini__more">${shopMax() ? '+ ' : ''}${plural(left.length - shopMax(), 'more item', 'more items')}</p>` : ''}
          <div class="shopmini__bar" role="img" aria-label="${pct}% ticked off"><i style="width:${pct}%"></i></div>`
       : `<p class="shopmini__empty">${all.length ? 'Everything’s ticked off. Nice.' : 'Your list is empty. Say “add milk and bread to my shopping list” to Hivora AI.'}</p>`;

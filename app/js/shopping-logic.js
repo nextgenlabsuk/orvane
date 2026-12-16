@@ -114,3 +114,29 @@ export function groupItems(items, mode = 'aisle') {
 
 /** "2 × milk" style text for toasts and the live preview. */
 export const describe = ({ name, quantity }) => (quantity ? `${quantity} × ${name}` : name);
+
+/* ---- 0.74.0: "How many?" — step a quantity up or down with + / − ---- */
+export const MAX_COUNT = 99;
+const plural = (w) => (/s$/i.test(w) ? w : /(x|ch|sh)$/i.test(w) ? `${w}es` : `${w}s`);
+const single = (w) => (/(x|ch|sh)es$/i.test(w) ? w.slice(0, -2) : /[^s]s$/i.test(w) ? w.slice(0, -1) : w);
+/** How many of the thing: "" → 1, "3" → 3, "2 tins" → 2, "3 × 500g" → 3, "500g" → 1. */
+export function qtyCount(q) {
+  const s = String(q || '').trim(); let m;
+  if (!s) return 1;
+  if ((m = /^(\d{1,3})$/.exec(s))) return Math.max(1, Number(m[1]));
+  if ((m = /^(\d{1,3})\s*[x×]\s*\S/.exec(s))) return Math.max(1, Number(m[1]));
+  if ((m = /^(\d{1,3})\s+[a-z]/i.exec(s))) return Math.max(1, Number(m[1]));
+  return 1;
+}
+/** The quantity after pressing + (delta 1) or − (delta −1). Plain counts stay plain ("" ↔ "2" ↔ "3"; 1 is shown as
+ *  nothing); "2 tins" → "3 tins" / "1 tin"; an amount with no count ("500g") becomes "2 × 500g" and back. */
+export function stepQty(q, delta) {
+  const s = String(q || '').trim(); let m;
+  const next = (n) => Math.min(MAX_COUNT, Math.max(1, n + delta));
+  if (!s || /^\d{1,3}$/.test(s)) { const n = next(qtyCount(s)); return n === 1 ? '' : String(n); }
+  if ((m = /^(\d{1,3})\s*[x×]\s*(.+)$/.exec(s))) { const n = next(Number(m[1])); return n === 1 ? m[2].trim() : `${n} × ${m[2].trim()}`.slice(0, 30); }
+  if ((m = /^(\d{1,3})\s+([a-z][a-z ]*)$/i.exec(s))) { const n = next(Number(m[1])); const w = m[2].trim(); return `${n} ${n === 1 ? single(w) : plural(single(w))}`.slice(0, 30); }
+  const n = next(1); return n === 1 ? s : `${n} × ${s}`.slice(0, 30);
+}
+/** What the pill next to the item says: a plain count reads "×2"; anything else as written ("2 litres"). */
+export const qtyLabel = (q) => { const s = String(q || '').trim(); return /^\d{1,3}$/.test(s) ? `×${s}` : s; };

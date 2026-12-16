@@ -5,6 +5,7 @@
    ========================================================================== */
 import { setMoneyOwner, bankBalance, balanceChecklist, balanceRecord, payWindow, payToConfirm, markGot, unmarkGot, keepHistory, moneyForecast, payState, spareAfterBudget, pctLabel, spendBreakdown, spendCompare, monthTransactions, cleanBillCat, directDebitsDue, safeToSpend, moneyTimeline, inheritAmounts, BUDGET_CATS, INCOME_FREQS, MAX_SPEND_RECORDS, freqLabel, incomeInRange, monthOverview, nextPay, amountMap, billGroups, budgetMap, budgetSummary, catLabel, cleanPayDay, payCfg, isPayMonth, okDates, billsInRange, dueLabel, formatPence, monthSummary, ordinal, parseAmount, penceToInput, periodFor, periodKeyFor, periodLabel, shiftMonth, spendInRange, suggestedPayDay } from './money-logic.js';
 import { readP, writeP } from './look.js';
+import { trolley } from './shopping-logic.js';
 import { getPref, setPref } from './prefs.js';
 
 import { makeSharedDot } from './shared-dot.js';
@@ -406,15 +407,18 @@ export function initMoney(DM) {
   /* spending sheet */
   const sp = { amount: $('#mnSpAmount'), cat: $('#mnSpCat'), note: $('#mnSpNote'), date: $('#mnSpDate'), err: $('#mnSpError'), form: $('#mnSpForm') };
   sp.cat.innerHTML = BUDGET_CATS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('');
-  function openSpend(id) {
+  let shopKey = '';                                   // 0.75.0: set while logging what you paid for a shop
+  function openSpend(id, shop = null) {
     const cur = id ? Store.get('household', id) : null; if (id && !cur) return;
-    spendId = id || '';
-    $('#mnSpTitle').textContent = cur ? 'Edit spending' : 'Add spending';
+    spendId = id || ''; shopKey = shop ? shop.key : '';
+    $('#mnSpTitle').textContent = cur ? 'Edit spending' : shop ? 'What did you pay?' : 'Add spending';
+    const info = $('#mnSpInfo');
+    if (info) { info.hidden = !shop; info.textContent = shop ? `${shop.count} ${shop.count === 1 ? 'item' : 'items'} in your trolley: ${shop.text}` : ''; }
     sp.amount.value = cur ? penceToInput(cur.pence) : ''; sp.cat.value = cur ? cur.cat : 'food';
-    sp.note.value = cur && cur.title !== catLabel(cur.cat) ? cur.title : '';
+    sp.note.value = cur && cur.title !== catLabel(cur.cat) ? cur.title : shop ? 'Shopping' : '';
     const r = range(), t = todayStr();
-    sp.date.value = cur ? cur.date : (t >= r.from && t <= r.to ? t : r.from);
-    sp.err.textContent = ''; $('#mnSpDelete').hidden = !cur; $('#mnSpSave').textContent = cur ? 'Save' : 'Add';
+    sp.date.value = cur ? cur.date : shop ? t : (t >= r.from && t <= r.to ? t : r.from);
+    sp.err.textContent = ''; $('#mnSpDelete').hidden = !cur; $('#mnSpSave').textContent = cur || shop ? 'Save' : 'Add';
     Modal.open('m-spend', { focus: '#mnSpAmount' });
   }
   sp.form.addEventListener('submit', (e) => {
@@ -432,7 +436,10 @@ export function initMoney(DM) {
       Store.add('household', rec);
     }
     month = periodKeyFor(sp.date.value, pay());
-    Modal.close('m-spend'); spendId = ''; UI.toast('Spending saved');
+    if (shopKey && !spendId) { setPref('shopPaid', { key: shopKey, pence, day: todayStr() }); DM.views.renderAll(); }
+    const wasShop = !!shopKey && !spendId;
+    Modal.close('m-spend'); spendId = ''; shopKey = '';
+    UI.toast(wasShop ? `Shop saved: ${formatPence(pence)} in ${catLabel(rec.cat)}` : 'Spending saved');
   });
   /* income sheet */
   const ic = { name: $('#mnIcName'), amount: $('#mnIcAmount'), freq: $('#mnIcFreq'), date: $('#mnIcDate'), err: $('#mnIcError'), form: $('#mnIcForm') };
@@ -710,6 +717,13 @@ export function initMoney(DM) {
     },
     'mn-month': (el) => { month = shiftMonth(month, Number(el.dataset.n) || 0); sliceCat = ''; DM.views.renderAll(); },
     'mn-spend-new': () => openSpend(''),
+    /* 0.75.0: after the shop, log what you paid for the ticked items (Premium, like all spending for now) */
+    'mn-spend-shop': () => {
+      if (!Entitlements.has('budgeting')) { const b = document.createElement('button'); b.hidden = true; b.dataset.action = 'open-premium'; b.dataset.feature = 'budgeting'; document.body.appendChild(b); b.click(); b.remove(); return; }
+      const t = trolley(Store.state.shopping); if (!t.count) { UI.toast('Tick off what you bought first'); return; }
+      const go = () => openSpend('', t);
+      if (Modal.isOpen('m-shopping')) { Modal.close('m-shopping'); setTimeout(go, 260); } else go();
+    },
     'mn-spend-edit': (el) => { const li = el.closest('[data-id]'); if (li) openSpend(li.dataset.id); },
     'mn-spend-delete': () => {
       if (!spendId) return;

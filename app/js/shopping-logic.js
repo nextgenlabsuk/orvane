@@ -140,3 +140,14 @@ export function stepQty(q, delta) {
 }
 /** What the pill next to the item says: a plain count reads "×2"; anything else as written ("2 litres"). */
 export const qtyLabel = (q) => { const s = String(q || '').trim(); return /^\d{1,3}$/.test(s) ? `×${s}` : s; };
+
+/* ---- 0.75.0: after the shop — what's in the trolley (the ticked items), for logging what you paid ---- */
+/** { count, text: "Milk ×2, Bread, …" (≤ 300 chars), key: same trolley → same key (so a shop isn't logged twice by mistake) } */
+export function trolley(items) {
+  const t = (items || []).filter((i) => i && i.checked && !i.deletedAt);
+  const ids = t.map((i) => String(i.id)).sort().join('|');
+  let h = 5381; for (let k = 0; k < ids.length; k++) h = ((h * 33) ^ ids.charCodeAt(k)) >>> 0;
+  let text = t.map((i) => (i.quantity ? `${i.name} ${qtyLabel(i.quantity)}` : i.name)).join(', ');
+  if (text.length > 300) text = `${text.slice(0, 297).replace(/,[^,]*$/, '')}…`;
+  return { count: t.length, text, key: t.length ? `${t.length}-${h.toString(36)}` : '' };
+}

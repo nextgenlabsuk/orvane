@@ -4,7 +4,7 @@
    and a sort switch. Plugs into the existing list sheet through DM.setShoppingUI; if this
    module ever fails to load, the plain list in app.js keeps working.
    ========================================================================== */
-import { SHOP_CATEGORIES, groupItems, parseItem, catLabel, describe, stepQty, qtyCount, qtyLabel, MAX_COUNT } from './shopping-logic.js';
+import { SHOP_CATEGORIES, groupItems, parseItem, catLabel, describe, stepQty, qtyCount, qtyLabel, MAX_COUNT, trolley } from './shopping-logic.js';
 import { getPref, setPref } from './prefs.js';
 import { makeSharedDot } from './shared-dot.js';
 
@@ -71,9 +71,19 @@ export function initShopping(DM) {
     </li>`;
   }
 
+  /* 0.75.0: after the shop, "What did you pay?" logs one total for the ticked items as spending (Premium for now). The
+     same trolley shows what was logged, so it isn't added twice by mistake (tap again to add another). */
+  function paidBtn(items) {
+    const t = trolley(items); if (!t.count) return '';
+    const done = getPref('shopPaid'), same = done && done.key === t.key;
+    const pro = DM.Entitlements && DM.Entitlements.has('budgeting');
+    return `<li class="shop__paid"><button type="button" class="btn btn--sm${same ? '' : ' btn--primary'}" data-action="mn-spend-shop">${icon(same ? 'check' : 'card')}${same ? `Paid ${esc(formatGBP(done.pence))} · add another` : 'Paid? Add what it cost'}${pro ? '' : ' <span class="mn-pro" aria-label="Premium">★</span>'}</button>
+      <small>${same ? 'Saved in Money as Food & drink.' : 'Type the total from your receipt. It goes in Money as spending.'}</small></li>`;
+  }
+  const formatGBP = (p) => `£${(p / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   function listHtml(items) {
     return groupItems(items, sortMode()).map((g) => {
-      const head = g.label ? `<li class="shop__head" ${g.color ? `style="--dot:${g.color}"` : ''}><h3>${esc(g.label)}<span>${g.items.length}</span></h3></li>` : '';
+      const head = g.label ? `<li class="shop__head" ${g.color ? `style="--dot:${g.color}"` : ''}><h3>${esc(g.label)}<span>${g.items.length}</span></h3></li>${g.key === 'done' ? paidBtn(items) : ''}` : '';
       return head + g.items.map(row).join('');
     }).join('');
   }

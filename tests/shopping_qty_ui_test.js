@@ -85,7 +85,38 @@ const y = (page) => page.evaluate(() => Math.round(window.scrollY || (document.s
     const boxes = await Promise.all((await page.locator(`${tom} .shop__step`).all()).map((l) => l.boundingBox()));
     ok(`${theme}: − and + are at least 44px`, boxes.length === 2 && boxes.every((b) => b && b.height >= 44 && b.width >= 44), JSON.stringify(boxes));
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.evaluate(() => window.scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOTS, `shop-qty-${theme}.png`) }); }
+
+    // 3. 0.75.0: after the shop, "Paid? Add what it cost" logs one total for the ticked items as Money spending (Premium)
+    const paid = '#view-household #shoppingList .shop__paid';
+    ok(`${theme}: under In the trolley there's "Paid? Add what it cost"`, await page.isVisible(paid) && /Paid\? Add what it cost/.test(await page.textContent(paid)));
+    if (SHOTS) { await page.locator(paid).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, 150)); await page.screenshot({ path: path.join(SHOTS, `shop-paid-btn-${theme}.png`) }); }
+    await page.click(`${paid} [data-action="mn-spend-shop"]`); await page.waitForSelector('#m-spend.is-open');
+    if (SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: path.join(SHOTS, `shop-paid-sheet-${theme}.png`) }); }
+    const info = await page.textContent('#mnSpInfo');
+    ok(`${theme}: it opens "What did you pay?" listing what's in the trolley`, /What did you pay\?/.test(await page.textContent('#mnSpTitle')) && /\d+ items in your trolley: .*Ticked thing/.test(info), info.slice(0, 120));
+    ok(`${theme}: filled in: Food & drink, "Shopping", today`, (await page.inputValue('#mnSpCat')) === 'food' && (await page.inputValue('#mnSpNote')) === 'Shopping' && (await page.inputValue('#mnSpDate')) === '2026-12-16');
+    ok(`${theme}: the button says Save`, (await page.textContent('#mnSpSave')).trim() === 'Save');
+    await page.fill('#mnSpAmount', '45.20'); await page.click('#mnSpSave'); await page.waitForTimeout(400);
+    const sp = await page.evaluate(() => DAYMATE.Store.state.household.filter((h) => h.kind === 'spend'));
+    ok(`${theme}: saved once as spending: £45.20, Food & drink, today`, sp.length === 1 && sp[0].pence === 4520 && sp[0].cat === 'food' && sp[0].date === '2026-12-16' && sp[0].title === 'Shopping', JSON.stringify(sp));
+    ok(`${theme}: the button now says it's paid, so it isn't logged twice by mistake`, /Paid £45\.20 · add another/.test(await page.textContent(paid)) && /Saved in Money/.test(await page.textContent(paid)), await page.textContent(paid));
+    ok(`${theme}: the ticked items stay on the list (Clear ticked is still your choice)`, await page.evaluate(() => DAYMATE.Store.state.shopping.filter((i) => i.checked).length > 0));
+    await page.click('#view-household #shoppingList .shop__item:not(.is-checked) [data-action="toggle-shop"] >> nth=0'); await page.waitForTimeout(300);
+    ok(`${theme}: tick something else → a new trolley, the button asks again`, /Paid\? Add what it cost/.test(await page.textContent(paid)));
+    await go(page, '#/money');
+        await go(page, '#/household/shopping');
     ok(`${theme}: no page errors`, !errors.length, errors.join(' | '));
+    await ctx.close();
+  }
+  { // free: the button shows a star and opens Premium (spending is Premium for now)
+    const { ctx, page, errors } = await boot(browser, { width: 390, height: 844 }, 'light');
+    await page.evaluate(() => DAYMATE.Account.set({ user: { id: 'u1', email: 'a@b.c' }, entitlement: { plan: 'free', status: 'none', currentPeriodEnd: null, source: '', willRenew: false } }));
+    await go(page, '#/household/shopping');
+    const paid = '#view-household #shoppingList .shop__paid';
+    ok('free: "Paid?" shows a Premium star', /★/.test(await page.textContent(paid)));
+    await page.click(`${paid} [data-action="mn-spend-shop"]`); await page.waitForTimeout(500);
+    ok('free: it opens the Premium sheet, nothing saved', await page.isVisible('#m-premium') && !(await page.evaluate(() => DAYMATE.Store.state.household.some((h) => h.kind === 'spend'))));
+    ok('free: no page errors', !errors.length, errors.join(' | '));
     await ctx.close();
   }
   await browser.close(); server.close();

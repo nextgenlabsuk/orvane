@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.74.0', title: 'How many?', lines: ['Tap anything on your shopping list to say how many, with − and +. The number shows next to it, like Milk ×2.', 'Fixed: the Shopping page no longer jumps back to the top after you add something and scroll down.'] },
   { v: '0.73.0', title: 'Money, simpler', lines: ['Money’s Overview now sticks to your cash: You have now, Safe to spend, Coming in and By payday. Fewer repeated figures.', 'After your budgets has moved to Expenses › Categories, next to your budgets, now called Budget left.', 'Add spending, a bill or pay from the + button anywhere. Tapping a bill’s amount opens the bill to edit.'] },
   { v: '0.72.0', title: 'Match Money to your bank', lines: ['Money can now start from your real bank balance. Tap Add bank balance on Money and type what your banking app says.', 'Hivora then adds pay that arrives and takes off bills and spending after it, so You have now matches your bank.', 'It’s only on your account: your partner never sees it. Update it any time; after a week Hivora reminds you.'] },
   { v: '0.71.0', title: 'Hairline Bento theme', lines: ['New free theme: Hairline Bento. Matte charcoal cards, crisp 1px edges and honey gold, with no glass or glow.', 'Find it in Settings › Personalisation, in the Hive collection. It works in light and dark.'] },

@@ -101,6 +101,7 @@ export function initHousehold(DM) {
     </button>`;
   }
 
+  let shownTab = '';                                   // the tab on screen last time (0.74.0: keep the scroll on a redraw)
   function render(host) {
     const ht = tabFromHash(); if (ht && ht !== tab) { tab = ht; setPref('hhTab', ht); }
     const today = todayStr();
@@ -150,14 +151,11 @@ export function initHousehold(DM) {
     const panel = document.getElementById('shopPanel');
     const focused = panel && panel.contains(document.activeElement) ? document.activeElement : null;
     const sel = focused && 'selectionStart' in focused ? [focused.selectionStart, focused.selectionEnd] : null;
+    // 0.74.0: keep your place. Rebuilding the page used to measure the tab strip before the shopping list was put back, so
+    // the browser laid out a short page and jumped to the top (Luke, 16 Dec: add an item, scroll down, it jumps up).
+    const sc = document.scrollingElement || document.documentElement, keepY = sc.scrollTop, sameView = shownTab === tab && host.childElementCount > 0;
+    shownTab = tab;
     host.innerHTML = `${tabs()}<div class="hh" data-tab="${tab}">${body}</div>`;
-    // 0.68.0: on narrow phones the tab strip scrolls; keep the picked tab in view and mark which edges have more tabs.
-    const strip = host.querySelector('.hh-tabs'), on = strip && strip.querySelector('.hh-tab.is-on');
-    if (strip) {
-      const edges = () => { strip.classList.toggle('has-more-r', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2); strip.classList.toggle('has-more-l', strip.scrollLeft > 2); };
-      if (on && (on.offsetLeft < strip.scrollLeft || on.offsetLeft + on.offsetWidth > strip.scrollLeft + strip.clientWidth)) strip.scrollLeft = Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2);
-      edges(); strip.addEventListener('scroll', edges, { passive: true });
-    }
     const spot = host.querySelector('#hhShopHost');
     if (panel) {
       if (spot && !Modal.isOpen('m-shopping')) {
@@ -165,6 +163,14 @@ export function initHousehold(DM) {
         if (focused && focused.isConnected) { try { focused.focus({ preventScroll: true }); if (sel) focused.setSelectionRange(sel[0], sel[1]); } catch (_) { /* fine */ } }
       } else if (!panel.isConnected || panel.closest('#view-household')) DM.shopPanelHome();
     }
+    // 0.68.0: on narrow phones the tab strip scrolls; keep the picked tab in view and mark which edges have more tabs.
+    const strip = host.querySelector('.hh-tabs'), on = strip && strip.querySelector('.hh-tab.is-on');
+    if (strip) {
+      const edges = () => { strip.classList.toggle('has-more-r', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2); strip.classList.toggle('has-more-l', strip.scrollLeft > 2); };
+      if (on && (on.offsetLeft < strip.scrollLeft || on.offsetLeft + on.offsetWidth > strip.scrollLeft + strip.clientWidth)) strip.scrollLeft = Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2);
+      edges(); strip.addEventListener('scroll', edges, { passive: true });
+    }
+    if (sameView && Math.abs(sc.scrollTop - keepY) > 1) sc.scrollTop = keepY;
   }
   DM.registerRoute('household', { render });
   const shopSheet = $('#m-shopping');            // the list goes back to the Shopping tab when the sheet closes

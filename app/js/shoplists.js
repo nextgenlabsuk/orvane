@@ -108,6 +108,7 @@ export function initShoplists(DM) {
     section.innerHTML = `<div class="saved__head"><h3 id="savedTitle">Saved lists</h3>
         <div class="saved__tools"><button type="button" class="btn btn--ghost btn--sm" data-action="sl-save-current">Save this list</button><button type="button" class="btn btn--ghost btn--sm" data-action="sl-new">${icon('plus')}New</button></div></div>
       ${ls.length ? `<ul class="saved__cards">${ls.map(card).join('')}</ul>`
+        : DM.Account && DM.Account.firstSync && DM.Account.syncState !== 'offline' ? '<p class="fine saved__loading" role="status">Getting your saved lists from your account…</p>'
         : `<div class="saved__empty"><span class="saved__icon">${icon('list')}</span><p><strong>Reusable lists for the things you always buy.</strong><br>Tap <b>Save this list</b> to keep what’s on your list now, or <b>New</b> to build one from scratch (weekly shop, pet supplies, packed lunches…). Then add it again in one tap.</p></div>`}`;
   }
 

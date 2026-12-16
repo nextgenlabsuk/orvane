@@ -44,7 +44,7 @@
   const APP = {
     name: 'Hivora',
     tagline: 'Your Life, Better Organised.',
-    version: '0.75.0',
+    version: '0.76.0',
     stage: 3,
     storageKey: 'daymate:v1',          // anonymous / signed-out data (unchanged from Part 1)
     userKeyPrefix: 'daymate:u:',       // per-user cache once signed in
@@ -789,6 +789,7 @@
     configured: false,           // Supabase settings present in config.js
     syncState: 'local',          // local | syncing | synced | offline | error
     syncDetail: '',
+    firstSync: false,            // 0.76.0: true while this device has never finished a pull (so empty lists may just be loading)
     authResolved: false,         // true once the first auth check has finished (signed in or out)
     circle: null,                // { id, members:[{id,name,me}], inviteExpiresAt } when sharing with a partner
     avatarUrl: '',               // short-lived signed URL of the profile photo ('' = default avatar)
@@ -1864,15 +1865,15 @@
           <button type="button" class="icon-btn icon-btn--danger" data-action="delete-shop" aria-label="Remove ${esc(i.name)}">${icon('trash')}</button>
         </li>`;
     }).join('') : `
-      <li class="shop__empty">
+      ${Account.firstSync && Account.syncState !== 'offline' ? `<li class="shop__empty shop__loading" role="status"><p class="empty__text">Getting your list from your account…</p></li>` : `<li class="shop__empty">
         <div class="empty__art empty__art--pic">${art('basket')}</div>
         <p>Add the things you need to pick up — they’ll be here when you’re at the shops.</p>
-      </li>`;
+      </li>`}`;
   }
 
   /* The list's controls (#shopPanel) sit in Household › Shopping when that tab is showing, and in the sheet everywhere else. */
   const shopOnPage = () => { const p = $('#shopPanel'); return !!p && ui.route === 'household' && !!p.closest('#view-household'); };
-  function shopPanelHome() { const p = $('#shopPanel'), home = $('#m-shopping .sheet__scroll'); if (p && home && p.parentNode !== home) home.appendChild(p); }
+  function shopPanelHome(el) { const p = el || $('#shopPanel'), home = $('#m-shopping .sheet__scroll'); if (p && home && p.parentNode !== home) home.appendChild(p); }   // 0.76.0: takes the element, so a detached panel can still go home
   function openShopping() {
     shopPanelHome();
     renderShopping();

@@ -46,6 +46,7 @@ export function createSync({ client, user, DM }) {
 
   const cursors = () => { try { return JSON.parse(LS.get(cursorKey) || '{}'); } catch (_) { return {}; } };
   const saveCursors = (c) => LS.set(cursorKey, JSON.stringify(c));
+  if (!Object.keys(cursors()).length) Account.set({ firstSync: true });   // 0.76.0: a new device: lists may be on their way
   const setState = (syncState, syncDetail = '') => Account.set({ syncState, syncDetail });
 
   /* ------------------------------ sharing (circles) ------------------------------ */
@@ -244,6 +245,7 @@ export function createSync({ client, user, DM }) {
     batch.notifications = await fetchNotifications();
     applyBatch(batch);
     saveCursors(next);
+    if (Account.firstSync) Account.set({ firstSync: false });
     await pullSettings();
     await pullEntitlement();
   }

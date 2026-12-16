@@ -2,6 +2,8 @@
 // (app/js/money-logic.js). Test data only, never anyone's real records.   Run: node tests/money_scenarios_test.mjs
 import * as M from '../app/js/money-logic.js';
 import { moneyFigure } from '../app/js/today-logic.js';
+import { encode, decode, normalise } from '../app/js/household-logic.js';
+import { toRow, fromRow } from '../app/js/mapping.js';
 let pass = 0, fail = 0; const ok = (n, c, d = '') => { c ? pass++ : fail++; if (!c || process.env.VERBOSE) console.log(`${c ? 'PASS' : 'FAIL'} ${n}${c ? '' : '  <- ' + d}`); };
 const J = JSON.stringify;
 const T = '2026-12-15', CA = '2026-11-20T10:00:00Z';
@@ -242,6 +244,58 @@ ok('G: refunds aren’t supported yet: a negative amount is refused, never count
   const wk = pay('wk', 10000, '2027-03-26', { freq: 'weekly', createdAt: '2027-03-01T00:00:00Z' });
   ok('K: weekly pay across the March clock change lands every 7 days', M.incomeInRange([wk], '2027-03-20', '2027-04-30').map((y) => y.date).join() === '2027-03-26,2027-04-02,2027-04-09,2027-04-16,2027-04-23,2027-04-30');
 }
+/* ---------- 0.72.0: the bank balance you type (Luke, 16 Dec: "we have about 900, why does it say 1,300") ---------- */
+{
+  // Luke's case: worked out says £1,397.31 but the bank says about £900 (money that left without being ticked/logged).
+  const rem = [bill('dd1', 'Council tax', '2026-12-15', { done: false }), bill('late', 'Phone', '2026-12-20'), bill('early', 'Gym', '2026-12-28', { done: true })];
+  const base = [pay('wage', 201380, '2026-12-14', { got: { '2026-12-14': { p: 201380, d: '2026-12-14' } } }), amt('dd1', 9000), amt('late', 2500), amt('early', 3000),
+    spend('s-before', 'food', 4000, '2026-12-15', { createdAt: '2026-12-15T07:00:00.000Z' }), spend('s-after', 'food', 1500, '2026-12-15', { createdAt: '2026-12-15T09:30:00.000Z' })];
+  const a = M.inheritAmounts(rem, M.amountMap(base));
+  const rec = M.balanceRecord(90000, '2026-12-15T08:30:00.000Z', T, base, rem, a, 1);
+  ok('bank: the record remembers bills due by today not ticked, and bills already paid early', J(rec.unpaid) === J(['dd1']) && J(rec.ahead) === J(['early']), J(rec));
+  const items = [...base, { id: 'bal', ...rec }], x = all(items, rem);
+  ok('bank: You have now starts from the typed balance (£900 − £15 spent after it)', x.st.have === 90000 - 1500 && x.st.bank.pence === 90000, x.st.have);
+  ok('bank: spending logged before the balance (same day) isn’t taken off again', x.st.bank.spent === 1500, x.st.bank.spent);
+  ok('bank: pay confirmed before the balance isn’t added again', x.st.bank.payIn === 0, x.st.bank.payIn);
+  ok('bank: a bill paid early (already ticked) isn’t taken off again', x.st.bank.billsOut === 0, x.st.bank.billsOut);
+  // later: tick the council tax (it was in the unpaid snapshot) → it comes off now
+  const rem2 = rem.map((r) => (r.id === 'dd1' ? { ...r, done: true } : r)), y = all(items, rem2);
+  ok('bank: a bill left unpaid at the balance comes off when ticked later', y.st.have === 90000 - 1500 - 9000, y.st.have);
+  // the phone bill (due later) ticked → comes off
+  const rem3 = rem2.map((r) => (r.id === 'late' ? { ...r, done: true } : r)), z = all(items, rem3, { today: '2026-12-21' });
+  ok('bank: a bill due after the balance comes off once paid', z.st.bank.billsOut === 9000 + 2500, z.st.bank.billsOut);
+  ok('bank: safe to spend = have − bills still due', x.st.safe === x.st.have - x.st.billsDue, J([x.st.safe, x.st.have, x.st.billsDue]));
+  // pay: confirmed later the same day (with time) counts; confirmed with no time (inside the balance sheet) doesn't
+  const p2 = pay('bonus', 5000, T, { got: { [T]: { p: 5000, d: T, t: '2026-12-15T10:00:00.000Z' } } }), w = all([...items, p2], rem);
+  ok('bank: pay confirmed after the balance (same day) is added', w.st.bank.payIn === 5000 && w.st.have === 90000 - 1500 + 5000, w.st.bank.payIn);
+  const p3 = pay('bonus', 5000, T, { got: { [T]: { p: 5000, d: T } } }), v = all([...items, p3], rem);
+  ok('bank: pay ticked inside the balance sheet (no time) counts as already in the balance', v.st.bank.payIn === 0, v.st.bank.payIn);
+  // overdrawn
+  const o = all([...base, { id: 'bal', ...M.balanceRecord(-25000, '2026-12-15T08:30:00.000Z', T, base, rem, a, 1) }], rem);
+  ok('bank: an overdrawn balance works (−£250 − £15)', o.st.have === -26500, o.st.have);
+  // newest balance wins; a partner's balance is never used
+  const two = all([...items, { id: 'bal0', ...rec, pence: 1, at: '2026-12-10T08:00:00.000Z', day: '2026-12-10' }, { id: 'balP', ...rec, pence: 777, at: '2026-12-15T12:00:00.000Z', ownerId: 'partner' }], rem);
+  ok('bank: the newest of my balances is used, never a partner’s', two.st.bank.pence === 90000, two.st.bank.pence);
+  // without a balance, nothing changes
+  const none = all(base, rem);
+  ok('bank: with no balance, worked out as before', !none.st.bank && none.st.have === none.st.moneyIn - none.st.billsPaid - none.st.spending);
+  // Today card + display
+  ok('bank: Today card and kitchen display show the same You have now', x.h.pence === x.st.have && x.d.left === x.st.have && x.d.left - (x.d.in - x.d.bills - x.d.spending) === 90000, J(x.d));
+  // storage: round trip, under 500 characters with lots of bills, never shared
+  const ids = Array.from({ length: 12 }, () => '0123456789abcdef0123456789abcdef0123');
+  const big = { kind: 'balance', title: 'Bank balance', text: '', pence: -12345, at: '2026-12-15T08:30:00.000Z', day: T, unpaid: ids.map((s, i) => s.slice(0, 34) + i), ahead: ids.map((s, i) => s.slice(0, 33) + 'p' + i) };
+  const enc = encode(big), back = normalise({ kind: 'balance', title: 'Bank balance', ...decode('balance', enc) });
+  ok('bank: stored value stays under 500 characters (drops extra ids if needed)', enc.length <= 500, enc.length);
+  ok('bank: round trip keeps amount, time and day', back && back.pence === -12345 && back.at === big.at && back.day === T, J(back));
+  const small = { ...rec }, back2 = normalise({ kind: 'balance', title: 'Bank balance', ...decode('balance', encode(small)) });
+  ok('bank: round trip keeps the unpaid and paid-early lists', J(back2.unpaid) === J(rec.unpaid) && J(back2.ahead) === J(rec.ahead), J(back2));
+  const inc = pay('wage', 100, T, { got: { [T]: { p: 100, d: T, t: '2026-12-15T10:00:12.345Z' } } }), inc2 = normalise({ kind: 'income', title: 'wage', ...decode('income', encode(inc)) });
+  const U = '11111111-1111-4111-8111-111111111111', row = toRow('household', { id: '22222222-2222-4222-8222-222222222222', ...rec, createdAt: CA }, U, { circleId: '33333333-3333-4333-8333-333333333333', incomeShare: true });
+  ok('bank: the balance is never shared with a partner (no circle on its row)', row && !row.circle_id && row.category === 'balance', J(row));
+  const fr = fromRow('household_info', { ...row, owner_id: U, created_at: CA, updated_at: CA });
+  ok('bank: it reads back from the database as a balance', fr && fr.kind === 'balance' && fr.pence === rec.pence, J(fr));
+  ok('bank: a pay confirmation keeps its time to the minute', inc2.got[T].t === '2026-12-15T10:00:00.000Z', J(inc2.got));
+}
 /* ---------- reconciliation: every screen agrees, on 120 generated households ---------- */
 {
   let seed = 7; const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
@@ -254,6 +308,7 @@ ok('G: refunds aren’t supported yet: a negative amount is refused, never count
     for (let i = 0; i < rnd(8); i++) { const id = `b${i}`; rem.push(bill(id, names[i], `2026-${String(1 + rnd(12)).padStart(2, '0')}-${String(1 + rnd(28)).padStart(2, '0')}`, { repeat: ['', 'monthly', 'weekly', 'yearly'][rnd(4)], done: !!rnd(2), createdAt: '2025-12-01T00:00:00Z' })); if (rnd(5)) items.push(amt(id, 100 + rnd(90000), { bc: cats[rnd(8)], dd: !!rnd(2) })); }
     for (let i = 0; i < rnd(25); i++) items.push(spend(`s${i}`, cats[rnd(8)], 50 + rnd(20000), `2026-${String(1 + rnd(12)).padStart(2, '0')}-${String(1 + rnd(28)).padStart(2, '0')}`));
     for (const c of cats) if (rnd(3) === 0) items.push(bud(c, 1000 + rnd(80000)));
+    if (n % 4 === 1) items.push({ id: 'bal', kind: 'balance', title: 'Bank balance', pence: rnd(400000) - 100000, at: `${today}T08:00:00.000Z`, day: today, unpaid: rem.slice(0, 2).map((r) => r.id) });
     const x = all(items, rem, { today, pd, premium });
     const checks = {
       'Overview Bills = Bills tab to pay + paid': x.o.bills === x.ms.toPay + x.ms.paid,
@@ -264,8 +319,8 @@ ok('G: refunds aren’t supported yet: a negative amount is refused, never count
       'Timeline end = Left after bills': x.tl.end === x.o.leftAfterBills,
       'Timeline after spending = Left': x.tl.endAfterSpending === (premium ? x.o.left : x.o.leftAfterBills),
       // 0.69.0: the display shows what has actually happened (in − bills paid − spending = what you have)
-      'kitchen display = what you have now': x.st.hasPay ? x.d.in === x.st.moneyIn && x.d.bills === x.st.billsPaid && x.d.left === x.st.have && x.d.in - x.d.bills - x.d.spending === x.d.left && x.d.projected === x.st.projected : x.d.in === x.o.incomeIn,
-      'have = pay in − bills paid − spending; projected = safe + expected': x.st.have === x.st.moneyIn - x.st.billsPaid - x.st.spending && x.st.projected === x.st.safe + x.st.expected && x.st.safe === x.st.have - x.st.billsDue,
+      'kitchen display = what you have now': x.st.bank ? x.d.left === x.st.have && x.d.in === x.st.bank.payIn && x.d.left - (x.d.in - x.d.bills - x.d.spending) === x.st.bank.pence : x.st.hasPay ? x.d.in === x.st.moneyIn && x.d.bills === x.st.billsPaid && x.d.left === x.st.have && x.d.in - x.d.bills - x.d.spending === x.d.left && x.d.projected === x.st.projected : x.d.in === x.o.incomeIn,
+      'have = pay in − bills paid − spending (or balance + changes since); projected = safe + expected': (x.st.bank ? x.st.have === x.st.bank.pence + x.st.bank.payIn - x.st.bank.billsOut - x.st.bank.spent : x.st.have === x.st.moneyIn - x.st.billsPaid - x.st.spending) && x.st.projected === x.st.safe + x.st.expected && x.st.safe === x.st.have - x.st.billsDue,
       'expected pay is never in money you have': x.st.expectedList.every((p) => p.state === 'expected' || p.state === 'late'),
       'spare = Left − budget still to spend': !x.sp || x.sp.pence === x.o.left - x.b.toCome,
       'display spare = Overview spare': (x.sp ? x.sp.pence : undefined) === x.d.spare,

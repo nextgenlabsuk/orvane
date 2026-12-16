@@ -3,7 +3,7 @@
    Bills are reminders of kind "bill"; each can have an optional amount, kept as a small
    household_info record (see money-logic.js). Local-first and private to the signed-in person.
    ========================================================================== */
-import { setMoneyOwner, payWindow, payToConfirm, markGot, unmarkGot, keepHistory, moneyForecast, payState, spareAfterBudget, pctLabel, spendBreakdown, spendCompare, monthTransactions, cleanBillCat, directDebitsDue, safeToSpend, moneyTimeline, inheritAmounts, BUDGET_CATS, INCOME_FREQS, MAX_SPEND_RECORDS, freqLabel, incomeInRange, monthOverview, nextPay, amountMap, billGroups, budgetMap, budgetSummary, catLabel, cleanPayDay, payCfg, isPayMonth, okDates, billsInRange, dueLabel, formatPence, monthSummary, ordinal, parseAmount, penceToInput, periodFor, periodKeyFor, periodLabel, shiftMonth, spendInRange, suggestedPayDay } from './money-logic.js';
+import { setMoneyOwner, bankBalance, balanceChecklist, balanceRecord, payWindow, payToConfirm, markGot, unmarkGot, keepHistory, moneyForecast, payState, spareAfterBudget, pctLabel, spendBreakdown, spendCompare, monthTransactions, cleanBillCat, directDebitsDue, safeToSpend, moneyTimeline, inheritAmounts, BUDGET_CATS, INCOME_FREQS, MAX_SPEND_RECORDS, freqLabel, incomeInRange, monthOverview, nextPay, amountMap, billGroups, budgetMap, budgetSummary, catLabel, cleanPayDay, payCfg, isPayMonth, okDates, billsInRange, dueLabel, formatPence, monthSummary, ordinal, parseAmount, penceToInput, periodFor, periodKeyFor, periodLabel, shiftMonth, spendInRange, suggestedPayDay } from './money-logic.js';
 import { readP, writeP } from './look.js';
 import { getPref, setPref } from './prefs.js';
 
@@ -131,6 +131,8 @@ export function initMoney(DM) {
   }
   /* 0.69.0: lead with the money you actually have. Expected pay is shown next to it (with dates) and only goes into the
      projection, never into "You have now". Safe to spend (have − bills still to pay) stays, as its own line. */
+  /** "Tue 16 Dec, 08:30" / "today, 08:30" for when the balance was typed */
+  const balWhen = (b) => { const d = new Date(b.at); const t = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); return b.day === todayStr() ? `today, ${t}` : `${shortD(b.day)}, ${t}`; };
   function haveHero(st, premium) {
     const Pm = (n) => `${n < 0 ? '-' : ''}${esc(formatPence(Math.abs(n)))}`, by = st.by === 'month' ? 'month end' : 'payday';
     const nextExp = st.expectedList[0], more = st.expectedList.length - 1;
@@ -138,14 +140,19 @@ export function initMoney(DM) {
     return `<div class="card mn-sum mn-hero mn-hero--have mn-hero--${st.have < 0 ? 'neg' : 'pos'}">
         <small>You have now</small>
         <strong class="mn-hero__big">${Pm(st.have)}</strong>
-        <p class="mn-hero__day">Pay that has arrived, minus bills paid${premium ? ' and spending you logged' : ''}.</p>
+        ${st.bank ? `<p class="mn-hero__day">Your bank balance from ${esc(balWhen(st.bank))}, plus what’s come in and gone out since.</p>
+        <p class="mn-bal__row${st.bank.age >= 7 ? ' is-old' : ''}"><span>${st.bank.age >= 7 ? `Updated ${st.bank.age} days ago. Update it for an exact figure.` : `Bank balance ${Pm(st.bank.pence)} · ${esc(balWhen(st.bank))}`}</span><button type="button" class="btn btn--sm btn--ghost" data-action="mn-bal-open">Update balance</button></p>`
+        : `<p class="mn-hero__day">Worked out from pay that has arrived, minus bills paid${premium ? ' and spending you logged' : ''}. It can’t see money already in your bank or bills you haven’t ticked.</p>
+        <p class="mn-bal__row"><span>Add what’s in your bank for an exact figure.</span><button type="button" class="btn btn--sm btn--primary" data-action="mn-bal-open">Add bank balance</button></p>`}
         <div class="mn-have">
           <div class="mn-have__tile mn-have__tile--exp"><small>Expected</small><b>+${esc(formatPence(st.expected))}</b><span>${expLine}</span></div>
           <div class="mn-have__tile mn-have__tile--proj${st.projected < 0 ? ' is-neg' : ''}"><small>Projected by ${by}</small><b>${Pm(st.projected)}</b><span>After bills still to pay${st.expected ? ' and expected pay' : ''}. A forecast.</span></div>
         </div>
         <p class="fine mn-have__safe">${st.safe < 0 ? `Bills still to pay before ${by} are ${Pm(-st.safe)} more than you have.` : `Safe to spend until ${by}: <b>${Pm(st.safe)}</b>${st.perDay ? `, ${esc(formatPence(st.perDay))} a day for ${st.days} ${st.days === 1 ? 'day' : 'days'}` : ''}.`} Expected pay isn’t counted until it arrives.${st.missing ? ` ${st.missing === 1 ? 'One bill has' : `${st.missing} bills have`} no amount, so this may be a little high.` : ''}</p>
-        <details class="mn-hero__how"><summary>How it’s worked out</summary><p class="fine">Hivora never connects to your bank: pay counts once you confirm it arrived.</p>
-          <ul class="mn-how"><li><span>Pay that arrived since ${esc(shortD(st.from))}</span><b>+${esc(formatPence(st.moneyIn))}</b></li><li><span>Bills paid</span><b>-${esc(formatPence(st.billsPaid))}</b></li>${premium ? `<li><span>Spending logged</span><b>-${esc(formatPence(st.spending))}</b></li>` : ''}<li class="mn-how__sum"><span>You have now</span><b>${Pm(st.have)}</b></li>
+        <details class="mn-hero__how"><summary>How it’s worked out</summary><p class="fine">Hivora never connects to your bank: ${st.bank ? 'it starts from the balance you typed' : 'pay counts once you confirm it arrived'}.</p>
+          <ul class="mn-how">${st.bank
+            ? `<li><span>Bank balance, ${esc(balWhen(st.bank))}</span><b>${Pm(st.bank.pence)}</b></li><li><span>Pay that arrived since</span><b>+${esc(formatPence(st.bank.payIn))}</b></li><li><span>Bills paid since</span><b>-${esc(formatPence(st.bank.billsOut))}</b></li>${premium ? `<li><span>Spending logged since</span><b>-${esc(formatPence(st.bank.spent))}</b></li>` : ''}`
+            : `<li><span>Pay that arrived since ${esc(shortD(st.from))}</span><b>+${esc(formatPence(st.moneyIn))}</b></li><li><span>Bills paid</span><b>-${esc(formatPence(st.billsPaid))}</b></li>${premium ? `<li><span>Spending logged</span><b>-${esc(formatPence(st.spending))}</b></li>` : ''}`}<li class="mn-how__sum"><span>You have now</span><b>${Pm(st.have)}</b></li>
             <li><span>Bills still to pay by ${esc(shortD(st.to))}</span><b>-${esc(formatPence(st.billsDue))}</b></li><li><span>Expected pay by ${esc(shortD(st.to))}</span><b>+${esc(formatPence(st.expected))}</b></li><li class="mn-how__sum"><span>Projected by ${by}</span><b>${Pm(st.projected)}</b></li></ul></details>
       </div>`;
   }
@@ -515,8 +522,41 @@ export function initMoney(DM) {
     if (pence === null || pence < 1) { pi.err.textContent = 'Enter the amount that arrived, like 86.45.'; pi.amount.focus(); return; }
     if (!on || on > todayStr()) { pi.err.textContent = 'Pick the day it arrived (today or earlier).'; return; }
     Modal.close('m-payin');
-    setGot(piId, markGot(inc, piDate, pence, on), `${formatPence(pence)} added to what you have`);
+    setGot(piId, markGot(inc, piDate, pence, on, new Date().toISOString()), `${formatPence(pence)} added to what you have`);
     piId = '';
+  });
+
+  /* 0.72.0: What's in your bank? You type the balance; anything due by today that has already happened gets ticked first,
+     so the balance and Hivora agree on what's in it (then nothing is counted twice). Stored as one private 'balance' record. */
+  const bl = { form: $('#mnBalForm'), amount: $('#mnBalAmount'), over: $('#mnBalOver'), check: $('#mnBalCheck'), err: $('#mnBalError') };
+  function openBalance() {
+    const items = Store.state.household, t = todayStr(), amounts = inheritAmounts(Store.state.reminders, amountMap(items));
+    const cur = bankBalance(items), list = balanceChecklist(items, Store.state.reminders, amounts, t, pay());
+    bl.amount.value = cur && cur.day === t ? penceToInput(Math.abs(cur.pence)) : ''; bl.over.checked = !!(cur && cur.day === t && cur.pence < 0); bl.err.textContent = '';
+    const row = (kind, x) => `<label class="mn-bal__item"><input type="checkbox" data-bal="${kind}" data-id="${esc(x.id)}" data-date="${esc(x.date)}"><span><b>${esc(x.title)}</b> ${x.pence != null ? esc(formatPence(kind === 'pay' ? x.planned : x.pence)) : 'no amount'} · ${x.date === t ? 'today' : esc(shortD(x.date))}${kind === 'bill' && x.dd ? ' · direct debit' : ''}</span><small>${kind === 'pay' ? 'Arrived' : 'Gone out'}</small></label>`;
+    bl.check.innerHTML = list.bills.length || list.pay.length
+      ? `<div class="mn-bal__check"><p class="mn-bal__q">Before you save: tick anything here that’s already happened, so it isn’t counted again.</p>
+         ${list.bills.length ? `<p class="mn-bal__h">Bills due by today, not ticked as paid</p>${list.bills.map((b) => row('bill', b)).join('')}` : ''}
+         ${list.pay.length ? `<p class="mn-bal__h">Pay due by today, not confirmed</p>${list.pay.map((p) => row('pay', p)).join('')}` : ''}</div>` : '';
+    $('#mnBalRemove').hidden = !cur;
+    Modal.open('m-balance', { focus: '#mnBalAmount' });
+  }
+  bl.form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = parseAmount(bl.amount.value);
+    if (raw === null) { bl.err.textContent = 'Type the balance from your banking app, like 912.40.'; bl.amount.focus(); return; }
+    const pence = bl.over.checked ? -raw : raw, t = todayStr();
+    // 1. what's already happened: bills gone out → paid; pay arrived → confirmed (with no time, so it counts as in the balance)
+    const billIds = [...bl.check.querySelectorAll('input[data-bal="bill"]:checked')].map((i) => i.dataset.id);
+    for (const id of billIds) { const r = Store.get('reminders', id); if (r && !r.done) { Store.update('reminders', id, { done: true }); DM.fireComplete('reminders', Store.get('reminders', id)); } }
+    for (const i of bl.check.querySelectorAll('input[data-bal="pay"]:checked')) { const inc = Store.get('household', i.dataset.id); if (inc) Store.update('household', inc.id, markGot(inc, i.dataset.date, inc.pence, i.dataset.date <= t ? i.dataset.date : t)); }
+    // 2. the balance, one record (replaced each time)
+    const items = Store.state.household, amounts = inheritAmounts(Store.state.reminders, amountMap(items));
+    const rec = balanceRecord(pence, new Date().toISOString(), t, items, Store.state.reminders, amounts, pay());
+    const old = items.filter((h) => h.kind === 'balance' && !h.ownerId);
+    if (old.length) { Store.update('household', old[0].id, rec); old.slice(1).forEach((h) => Store.remove('household', h.id)); } else Store.add('household', rec);
+    Modal.close('m-balance');
+    UI.toast(`Bank balance saved: ${pence < 0 ? '-' : ''}${formatPence(Math.abs(pence))}`);
   });
 
   /* budget sheet */
@@ -654,12 +694,15 @@ export function initMoney(DM) {
     /* a category row (or "See … transactions") opens Transactions for that category; data-cat="" shows them all again */
     'mn-cat-open': (el) => { const li = el.closest('[data-cat]'); txCat = li ? li.dataset.cat : ''; tab = 'tx'; DM.views.renderAll(); window.scrollTo(0, 0); },
     'mn-tx-bill': (el) => { const li = el.closest('[data-id]'); if (li && DM.views.openReminderSheet) DM.views.openReminderSheet(li.dataset.id); },
+    /* 0.72.0: bank balance */
+    'mn-bal-open': () => openBalance(),
+    'mn-bal-remove': () => { const old = Store.state.household.filter((h) => h.kind === 'balance' && !h.ownerId); old.forEach((h) => Store.remove('household', h.id)); Modal.close('m-balance'); UI.toast('Back to working it out from your pay and bills'); },
     /* 0.69.0: did it arrive? */
     'mn-pay-open': (el) => { const li = el.closest('[data-id]'); if (li) openPay(li.dataset.id, li.dataset.date); },
     'mn-pay-got': (el) => {
       const c = el.closest('[data-id]'), inc = c && Store.get('household', c.dataset.id); if (!inc) return;
       const d = c.dataset.date, t = todayStr();
-      setGot(inc.id, markGot(inc, d, inc.pence, d <= t ? d : t), `${formatPence(inc.pence)} added to what you have`);
+      setGot(inc.id, markGot(inc, d, inc.pence, d <= t ? d : t, new Date().toISOString()), `${formatPence(inc.pence)} added to what you have`);
     },
     'mn-pay-later': (el) => {
       const c = el.closest('[data-id]'); if (!c) return;

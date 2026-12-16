@@ -472,7 +472,10 @@ function moneySheetHtml() {
     // 0.69.0: the big number is the money you actually have now: pay that arrived − bills paid − spending (the phone sends
     // exactly those). Expected pay and the projection sit beside it (once migration 034 lets the database keep them);
     // Spare after budget follows as the month's plan.
-    const have = 'have' in f ? f.have : f.left, hasExp = 'expected' in f && 'projected' in f;
+    const have = 'have' in f ? f.have : f.left;
+    // 0.72.0: with a bank balance typed on the phone, in / bills / spending are what changed since it, so the balance is the
+    // difference (0 when there's no balance, as before)
+    const bank = 'have' in f ? Math.round(have - (f.in - f.bills - f.spending)) : 0, hasExp = 'expected' in f && 'projected' in f;
     const head = `<div class="kd-mn__hero ${have < 0 ? 'is-neg' : 'is-pos'}"><small>You have now</small><strong>${sgn(have)}</strong>
         ${hasExp ? `<p class="kd-mn__exp">Expected <b>+${moneyFmt(f.expected)}</b> · Projected by payday <b>${sgn(f.projected)}</b></p>` : ''}</div>`;
     const plan = hasSpare ? `<div class="kd-mn__plan-box"><p class="kd-mn__plan-h">${f.spare < 0 ? 'Short after budget' : 'Spare after budget'} · the month’s plan <b>${sgn(f.spare)}</b></p>
@@ -481,9 +484,10 @@ function moneySheetHtml() {
     return `<h2 id="kdSheetH">${icon('lock')} Money${f.from ? ` <small class="kd-mn__when">${esc(shortD(f.from))} – ${esc(shortD(f.to))}</small>` : ''}</h2>
       ${head}
       <ul class="kd-mn kd-mn--small">
-        ${row('Pay that arrived', `+${moneyFmt(f.in)}`, 'is-in')}
-        ${row('Bills paid', `-${moneyFmt(f.bills)}`)}
-        ${row('Spending', `-${moneyFmt(f.spending)}`)}
+        ${bank !== 0 ? row('Bank balance', sgn(bank), '', 'typed on the phone') : ''}
+        ${row(bank !== 0 ? 'Pay arrived since' : 'Pay that arrived', `+${moneyFmt(f.in)}`, 'is-in')}
+        ${row(bank !== 0 ? 'Bills paid since' : 'Bills paid', `-${moneyFmt(f.bills)}`)}
+        ${row(bank !== 0 ? 'Spending since' : 'Spending', `-${moneyFmt(f.spending)}`)}
         ${row('You have now', sgn(have), 'is-total')}
       </ul>
       ${plan}

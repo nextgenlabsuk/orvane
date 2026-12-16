@@ -300,9 +300,10 @@ export function payState(inc, date, today = '') {
   return { state: today && date < today ? 'late' : 'expected', pence: inc.pence, on: '', confirmed: false };
 }
 /** The record change for "it arrived" / "it didn't come": got[date] = { p, d }. pence 0 = didn't come. */
-export function markGot(inc, date, pence, on) {
+export function markGot(inc, date, pence, on, at = '') {
   const got = { ...((inc && inc.got) || {}) };
-  got[date] = { p: Math.max(0, Math.round(pence)), d: on || date };
+  // 0.72.0: at = when it was confirmed (ISO), so a bank balance typed earlier knows this came in after it
+  got[date] = { p: Math.max(0, Math.round(pence)), d: on || date, ...(at ? { t: at } : {}) };
   return { got };
 }
 /** Before a pay is edited (new amount, date or how often): record the payments from EARLIER money months that came in
@@ -419,6 +420,69 @@ export function payWindow(items, today, payDay = 1) {
 /** What you can still spend before the next pay: money in since the last pay, minus every bill from then until
  *  the day before the next pay (and any older bill still unpaid), minus spending logged since (Premium only).
  *  perDay spreads it over the days left, today included. */
+/* ---------------- 0.72.0: the bank balance you type ---------------- */
+/** Your latest typed bank balance (kind 'balance'; private, never shared), or null.
+ *  { pence, at (ISO, when typed), day (that date), unpaid: bill ids due by then that were still unpaid } */
+export function bankBalance(items) {
+  let best = null;
+  for (const i of uniqueById(items)) {
+    if (!i || i.kind !== 'balance' || !Number.isInteger(i.pence) || typeof i.at !== 'string' || !isYmd(i.day)) continue;
+    if (i.ownerId && i.ownerId !== me()) continue;
+    if (!best || i.at > best.at) best = i;
+  }
+  return best ? { id: best.id, pence: best.pence, at: best.at, day: best.day, unpaid: Array.isArray(best.unpaid) ? best.unpaid : [], ahead: Array.isArray(best.ahead) ? best.ahead : [] } : null;
+}
+const minute = (iso) => String(iso || '').slice(0, 16);
+/** What has changed since the balance was typed: it covers everything up to that moment.
+ *  Pay counts if it arrived on a later day, or that same day and was confirmed after the balance (to the minute).
+ *  A bill counts once paid if it's due after the balance day, or it was one of the unpaid ones then.
+ *  Spending counts if it's dated after that day, or that day and logged after the balance. */
+export function sinceBalance(items, reminders, amounts, bal, today, withSpending = false) {
+  const lo = addDays(bal.day, -70), hi = addDays(today > bal.day ? today : bal.day, 70), unpaid = new Set(bal.unpaid || []), ahead = new Set(bal.ahead || []);
+  const pay = [], bills = [], spends = [];
+  for (const i of uniqueById(items)) {
+    if (!i || i.kind !== 'income') continue;
+    for (const p of incomeInRange([i], lo, hi, today)) {
+      if (p.state !== 'in' || p.on > today) continue;
+      const g = i.got && i.got[p.date], t = g && g.t ? minute(g.t) : '';
+      if (p.on > bal.day || (p.on === bal.day && t && t >= minute(bal.at))) pay.push(p);
+    }
+  }
+  for (const x of billsInRange(reminders, lo, hi)) {
+    if (x.projected || !x.bill.done) continue;
+    const a = amounts && amounts.get(x.bill.id); if (!a) continue;
+    if (ahead.has(x.bill.id)) continue;                 // already paid (early) when the balance was typed: it's in the balance
+    if (x.date > bal.day || unpaid.has(x.bill.id)) bills.push({ id: x.bill.id, title: x.bill.title, date: x.date, pence: a.pence });
+  }
+  if (withSpending) for (const e of uniqueById(items)) {
+    if (!e || e.kind !== 'spend' || !isYmd(e.date) || e.date > today) continue;
+    if (e.date > bal.day || (e.date === bal.day && String(e.createdAt || '') > bal.at)) spends.push(e);
+  }
+  const sum = (a) => a.reduce((n, x) => n + x.pence, 0);
+  const payIn = sum(pay), billsOut = sum(bills), spent = sum(spends);
+  return { payIn, billsOut, spent, have: bal.pence + payIn - billsOut - spent, pay, bills, spends };
+}
+/** For the "What's in your bank?" sheet: unpaid bills and unconfirmed pay due today or earlier in this window, so you
+ *  can tick what has already happened before the balance is saved (then nothing is counted twice). */
+export function balanceChecklist(items, reminders, amounts, today, payDay = 1) {
+  const w = payWindow(items, today, payDay), bills = [];
+  for (const x of billsInRange(reminders, w.from, today)) {
+    if (x.projected || x.backfill || x.bill.done) continue;
+    const a = amounts && amounts.get(x.bill.id);
+    bills.push({ id: x.bill.id, title: x.bill.title, date: x.date, pence: a ? a.pence : null, dd: !!(a && a.dd) });
+  }
+  return { bills, pay: payToConfirm(items, today) };
+}
+/** The record to save for a typed balance: the ids of bills due by today still unpaid (after any you just ticked). */
+export function balanceRecord(pence, at, today, items, reminders, amounts, payDay = 1) {
+  const unpaid = balanceChecklist(items, reminders, amounts, today, payDay).bills.map((b) => b.id).slice(0, 12);
+  const ahead = [];   // bills due later that were already ticked as paid (paid early): their money has already gone
+  for (const x of billsInRange(reminders, addDays(today, 1), addDays(today, 70))) if (!x.projected && x.bill.done && !ahead.includes(x.bill.id)) ahead.push(x.bill.id);
+  return { kind: 'balance', title: 'Bank balance', text: '', pence: Math.round(pence), at, day: today, unpaid, ahead: ahead.slice(0, 12) };
+}
+/** Days since the balance was typed (0 = today). */
+export const balanceAge = (bal, today) => (bal ? Math.max(0, daysBetween(bal.day, today)) : null);
+
 export function safeToSpend(items, reminders, amounts, today, payDay = 1, withSpending = false) {
   const w = payWindow(items, today, payDay);
   // 0.69.0: only pay that has arrived counts (confirmed, or from before the check existed), even if arrived early;
@@ -443,8 +507,14 @@ export function safeToSpend(items, reminders, amounts, today, payDay = 1, withSp
   const hasPay = (items || []).some((i) => i && i.kind === 'income');
   // 0.69.0: the three figures. have = money that has actually come in, minus bills already paid and spending logged.
   // projected = have + expected pay − bills still to pay, by the end of the window (= safe + expected).
-  const have = moneyIn - billsPaid - spending, projected = safe + expected;
-  return { safe, perDay: safe > 0 ? Math.floor(safe / days) : 0, days, from: w.from, to: w.to, by: w.by, moneyIn, bills: billsTotal, spending, ahead, aheadCount, missing, hasPay, paidSinceStart: income.length, older,
+  let have = moneyIn - billsPaid - spending, bank = null;
+  // 0.72.0: with a bank balance, "You have now" = that balance + what's changed since; bills still to pay and expected pay
+  // stay the same, so Safe to spend and Projected follow it.
+  const bal = bankBalance(items);
+  if (bal) { bank = { ...bal, ...sinceBalance(items, reminders, amounts, bal, today, withSpending), age: balanceAge(bal, today) }; have = bank.have; }
+  const safeB = bank ? have - (billsTotal - billsPaid) : safe, projected = safeB + expected;
+  return { safe: safeB, perDay: safeB > 0 ? Math.floor(safeB / days) : 0, days, from: w.from, to: w.to, by: w.by, moneyIn, bills: billsTotal, spending, ahead, aheadCount, missing,
+    hasPay: hasPay || !!bank, paidSinceStart: income.length, older, bank,
     have, billsPaid, billsDue: billsTotal - billsPaid, expected, expectedCount: expectedList.length, expectedList, lateCount: expectedList.filter((x) => x.state === 'late').length, projected };
 }
 
@@ -532,7 +602,11 @@ export function displayFigures(items, reminders, amounts, today, payDay = 1, wit
   // 0.69.0: the display leads with the money you actually have. in / bills / spending are what has really happened
   // (pay that arrived, bills paid, spending logged), so in − bills − spending = left = what you have now. Expected pay and
   // the projection travel separately (have / expected / projected: shown once migration 034 lets the database keep them).
-  const out = st.hasPay
+  // 0.72.0: with a bank balance, in / bills / spending are what changed since it, so left − (in − bills − spending) is the
+  // balance itself (the display shows it as its own row; no database change).
+  const out = st.bank
+    ? { from: st.from, to: st.to, in: st.bank.payIn, bills: st.bank.billsOut, spending: st.bank.spent, left: st.have, have: st.have, expected: st.expected, projected: st.projected }
+    : st.hasPay
     ? { from: st.from, to: st.to, in: st.moneyIn, bills: st.billsPaid, spending: st.spending, left: st.have, have: st.have, expected: st.expected, projected: st.projected }
     : { from: p.from, to: p.to, in: o.incomeIn, bills: o.bills, spending: o.spending, left: withSpending ? o.left : o.leftAfterBills };
   // 0.59.0: budget, for Planned spare. 0.68.0/0.69.0: the display works the plan out as in − budget, so `budget` is set so

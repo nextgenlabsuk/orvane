@@ -48,9 +48,10 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   ok('Bills tab shows Direct debit', /Direct debit/.test(await page.textContent('#view-money')));
   // Amount sheet: the switch reflects and saves
   await page.click('[data-action="mn-month"][data-n="1"]'); await page.waitForTimeout(300);   // the next payment is in next month (0.52.0: Bills shows one month)
-  await page.click('.mn-row--open [data-action="mn-amount"]'); await page.waitForSelector('#m-money.is-open');
-  ok('amount sheet shows direct debit ticked (copied from last payment)', await page.isChecked('#mnDd'));
-  await page.uncheck('#mnDd'); await page.click('#mnForm button[type=submit]'); await page.waitForTimeout(300);
+  // 0.73.0 (spec change): the amount button opens Edit bill (the separate amount sheet is gone)
+  await page.$eval('#view-money .mn-row--open [data-action="mn-amount"]', (b) => b.click()); await page.waitForSelector('#m-reminder.is-open');
+  ok('Edit bill shows direct debit ticked (copied from last payment)', await page.isChecked('#reminderDd'));
+  await page.uncheck('#reminderDd'); await page.click('#reminderSave'); await page.waitForTimeout(300);
   ok('unticking saves an own amount without direct debit', await page.evaluate(() => DAYMATE.Store.state.household.filter((h) => h.kind === 'amount' && !h.dd).length === 1));
   // Without an amount: bill still added, toast explains
   await page.click('[data-action="mn-add"][data-dir="out"]'); await page.waitForSelector('#m-mnadd.is-open');

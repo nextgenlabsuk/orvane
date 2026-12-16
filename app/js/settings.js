@@ -287,7 +287,7 @@ export function initSettingsHub(DM) {
       <div id="hubResults">${searchResults()}</div>
 
       ${group('Your Hivora', `
-        ${row({ href: '#/money', icon: 'wallet', tint: 'green', title: 'Money', value: 'Early preview' })}
+        ${row({ href: '#/money', icon: 'wallet', tint: 'green', title: 'Money' })}
         ${row({ href: '#/assistant', icon: 'sparkles', tint: 'violet', title: 'Ask Hivora', value: Account.user ? '' : 'Sign in to chat' })}
         ${row({ href: '#/memory', icon: 'list', tint: 'violet', title: 'Memory', value: String(Store.state.memories.length) })}
         ${row({ href: '#/notifications', icon: 'bell', tint: 'red', title: 'Notification centre', badge: info.unread ? String(info.unread) : '' })}

@@ -58,10 +58,11 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   ok('quick add saves Fun with the amount', nf && nf.bc === 'fun' && nf.pence === 1099, JSON.stringify(nf));
   await page.evaluate(() => { const S = DAYMATE.Store.state; window.__nf = S.reminders.find((r) => r.title === 'Netflix').id; });
   await page.click('[data-action="mn-tab"][data-tab="expenses"]').then(() => page.click('[data-action="mn-tab"][data-tab="bills"]')); await page.waitForTimeout(300);
-  await page.click(`[data-id="${await page.evaluate(() => window.__nf)}"] [data-action="mn-amount"]`); await page.waitForSelector('#m-money.is-open');
-  ok('amount sheet shows the category', (await page.inputValue('#mnBc')) === 'fun');
-  await page.selectOption('#mnBc', 'kids'); await page.click('#mnForm button[type=submit]'); await page.waitForTimeout(300);
-  ok('amount sheet saves a new category', await page.evaluate(() => DAYMATE.Store.state.household.find((h) => h.kind === 'amount' && h.title === window.__nf).bc === 'kids'));
+  // 0.73.0 (spec change): the amount button opens Edit bill (the separate amount sheet is gone)
+  await page.click(`#view-money [data-id="${await page.evaluate(() => window.__nf)}"] [data-action="mn-amount"]`); await page.waitForSelector('#m-reminder.is-open');
+  ok('amount button opens Edit bill, showing the category', (await page.inputValue('#reminderBudgetCat')) === 'fun' && (await page.inputValue('#reminderAmount')) === '10.99');
+  await page.selectOption('#reminderBudgetCat', 'kids'); await page.click('#reminderSave'); await page.waitForTimeout(300);
+  ok('Edit bill saves a new category', await page.evaluate(() => DAYMATE.Store.state.household.find((h) => h.kind === 'amount' && h.title === window.__nf).bc === 'kids'));
 
   ok('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close(); server.close();

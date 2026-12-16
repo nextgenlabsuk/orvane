@@ -28,7 +28,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   ok('transport shows Halfords still due and what is free', /£58\.56 still due · £105\.43 free/.test(tr), tr);
   ok('bar has a lighter "due" part', !!(await page.$('.mn-cat[data-cat="transport"] .mn-bar__due')));
   ok('per-day figure for the days left', new RegExp(`a day for ${day.left} day`).test(tr), tr);
-  ok('summary shows Still due and Left to spend', /Still due[\s\S]*£58\.56[\s\S]*Left to spend[\s\S]*£505\.43/.test(await page.textContent('.mn-sum')), await page.textContent('.mn-sum'));
+  ok('summary shows Still due and Budget left (0.73.0 name)', /Still due[\s\S]*£58\.56[\s\S]*Budget left[\s\S]*£505\.43/.test(await page.textContent('.mn-sum')), await page.textContent('.mn-sum'));
   // 0.66.0: the category opens its transactions: fuel and the paid bill, with the due bill under Still due
   await page.click('.mn-cat[data-cat="transport"] [data-action="mn-cat-open"]'); await page.waitForTimeout(300);
   const its = await page.$$eval('.mn-sec--spend .mn-tx', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
@@ -37,14 +37,15 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   ok('the category card shows spent of budget', /£81\.01 spent of £245\.00/.test(await page.textContent('.mn-txcat')), await page.textContent('.mn-txcat'));
   await page.click('.mn-txcat [data-action="mn-budget"]'); await page.waitForSelector('#m-budget.is-open');
   ok('Edit budget opens its budget', /Transport budget/.test(await page.textContent('#mnBdTitle')));
-  // 0.55.0: Overview shows Spare after budget (Left minus what the budgets can still spend)
+  // 0.55.0 / 0.73.0 (spec change): After your budgets (was Spare after budget, on Overview) now sits on Categories
   await page.evaluate(() => DAYMATE.Modal.close('m-budget')); await page.waitForTimeout(300);
-  await page.click('[data-action="mn-tab"][data-tab="overview"]'); await page.waitForTimeout(400);
-  const hero = (await page.textContent('.mn-hero')).replace(/\s+/g, ' ');
-  ok('Overview headline is Spare after budget, with the working', /Spare after budget|Short after budget/.test(hero) && /budget still to spend £505\.43/.test(hero), hero);
+  await page.click('[data-action="mn-tab"][data-tab="budget"]'); await page.waitForTimeout(400);
+  const hero = (await page.textContent('#view-money .mn-hero--spare')).replace(/\s+/g, ' ');
+  ok('Categories shows After your budgets, with the working', /After your budgets|Short after your budgets/.test(hero) && /£505\.43 your budgets can still spend/.test(hero), hero);
   ok('…compared with the plan (pay − whole budget)', /(below|above) your plan of|Right on your plan/.test(hero), hero);
   ok('spending is logged (fuel): no "nothing logged" nudge', !/No spending logged this month/.test(hero), hero);
-  ok('Left says it is before the rest of the budget', /Before the rest of your budget/.test(await page.textContent('.mn-ov')));
+  await page.click('[data-action="mn-tab"][data-tab="overview"]'); await page.waitForTimeout(400);
+  ok('Overview no longer shows the budget figure (it’s about cash)', !(await page.$('#view-money .mn-page[data-tab="overview"] .mn-hero--spare')));
   ok('no page errors', errors.length === 0, errors.join(' | '));
   await browser.close(); server.close();
   const failed = results.filter((x) => !x).length; console.log(`\n${results.length - failed}/${results.length} passed`); process.exit(failed ? 1 : 0);

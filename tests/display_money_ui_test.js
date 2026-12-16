@@ -58,8 +58,9 @@ async function routeDb(ctx) {
   await page.keyboard.type('48'); await page.keyboard.press('Backspace'); await page.keyboard.type('821'); await page.waitForTimeout(300);
   const shown = (await page.textContent('#kdSheet')).replace(/\s+/g, ' ');
   // 0.69.0 (spec change): the display leads with what you have now (pay that arrived − bills paid − spending); Spare follows as the plan
-  ok('right PIN (typed, with a delete): the figures', /Pay that arrived ?\+£2,787\.60/.test(shown) && /Bills paid ?-£1,235\.14/.test(shown) && /Spending ?-£0\.00/.test(shown) && /You have now ?£1,552\.46/.test(shown) && /Spare after budget.*£857\.60/.test(shown), shown);
-  ok('You have now is the big number; Spare follows as the month’s plan, compared with the plan', /^Money .*?You have now ?£1,552\.46 ?Pay that arrived/.test(shown.trim()) && /Spare after budget · the month’s plan ?£857\.60/.test(shown) && /Right on your plan of £857\.60/.test(shown), shown);
+  ok('right PIN (typed, with a delete): the figures', /Pay that arrived ?\+£2,787\.60/.test(shown) && /Bills paid ?-£1,235\.14/.test(shown) && /Spending ?-£0\.00/.test(shown) && /You have now ?£1,552\.46/.test(shown) && /After your budgets ?£857\.60/.test(shown), shown);
+  // 0.73.0 (spec change): Spare after budget is called After your budgets
+  ok('You have now is the big number; After your budgets follows, compared with the plan', /^Money .*?You have now ?£1,552\.46 ?Pay that arrived/.test(shown.trim()) && /After your budgets ?£857\.60/.test(shown) && /Right on your plan of £857\.60/.test(shown), shown);
   ok('no spending logged: says so', /No spending logged this month, so all £694\.86/.test(shown), shown);
   ok('shows the money month and when it was updated', /14 Dec – 13 Jan/.test(shown) && /Updated 5 min ago/.test(shown), shown);
   await page.click('[data-sheet-close]'); await page.waitForTimeout(200);

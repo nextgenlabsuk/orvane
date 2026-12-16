@@ -27,9 +27,9 @@ export function moneyFigure(household, reminders, today, payCfg, premium) {
   // 0.69.0: lead with the money you actually have; expected pay is named next to it, never added in.
   // The projection (after bills still to pay and expected pay) goes next to it, so a bill due tomorrow isn't hidden.
   if (h.kind === 'have') return `${h.pence < 0 ? `Short by ${P(-h.pence)} now` : `You have ${P(h.pence)} now`} · ${h.projected < 0 ? `short ${P(-h.projected)}` : P(h.projected)} by ${h.safe && h.safe.by === 'month' ? 'month end' : 'payday'}`;
-  if (h.kind === 'spare') return h.pence < 0 ? `${P(-h.pence)} short after budget` : `${P(h.pence)} spare after budget`;
+  if (h.kind === 'spare') return h.pence < 0 ? `${P(-h.pence)} short after your budgets` : `${P(h.pence)} after your budgets`;
   if (h.kind === 'safe') return h.pence < 0 ? `Short by ${P(-h.pence)} before payday` : `${P(h.pence)} safe to spend · ${P(h.perDay)} a day`;
-  if (h.kind === 'left') return h.pence < 0 ? `Short by ${P(-h.pence)} after bills` : `${P(h.pence)} left after bills`;
+  if (h.kind === 'left') return h.pence < 0 ? `Short by ${P(-h.pence)} after bills` : `${P(h.pence)} after this month’s bills`;
   return '';
 }
 

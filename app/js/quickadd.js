@@ -2,7 +2,7 @@
    Hivora — Quick Add
    A floating (+) button above the bottom navigation (it is NOT part of the nav) that opens one sheet
    with every way to add something. Each tile hands over to the form or flow that already exists:
-   task / reminder / appointment sheets, the shopping list, the Household sheet and the AI assistant.
+   task / reminder / appointment sheets, the shopping list, Money (spending, bill, pay), the Household sheet and the AI assistant.
    Nothing is saved here, so Store, validation and AI confirmations all behave exactly as before.
    ========================================================================== */
 export function initQuickAdd(DM) {
@@ -14,6 +14,10 @@ export function initQuickAdd(DM) {
     { id: 'task', icon: 'check', title: 'Task', sub: 'Something to get done', run: () => DM.views.openTaskSheet() },
     { id: 'reminder', icon: 'bell', title: 'Reminder', sub: 'A nudge at the right time', run: () => DM.views.openReminderSheet() },
     { id: 'shopping', icon: 'basket', title: 'Shopping item', sub: 'Add to your list', act: 'open-shopping' },
+    // 0.73.0: money from anywhere (each opens the form Money already uses)
+    { id: 'spend', icon: 'card', title: 'Spending', sub: 'A shop, fuel, a takeaway', run: () => (DM.Entitlements.has('budgeting') ? fire('mn-spend-new') : fire('open-premium', { feature: 'budgeting' })) },
+    { id: 'bill', icon: 'receipt', title: 'Bill', sub: 'Rent, energy, phone…', act: 'mn-add', attrs: { dir: 'out' } },
+    { id: 'pay', icon: 'wallet', title: 'Pay', sub: 'Wages, benefits, money in', act: 'mn-add', attrs: { dir: 'in' } },
     { id: 'chore', icon: 'sofa', title: 'Household chore', sub: 'Repeating jobs at home', act: 'hh-new', attrs: { kind: 'chore' } },
     { id: 'note', icon: 'pencil', title: 'Note', sub: 'Bin days, codes, who to call', act: 'hh-new', attrs: { kind: 'note' } },
     { id: 'ai', icon: 'sparkles', title: 'Ask AI to add it', sub: 'Just describe it in your own words', wide: true, ai: true },

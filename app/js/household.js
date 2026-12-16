@@ -155,13 +155,18 @@ export function initHousehold(DM) {
     // the browser laid out a short page and jumped to the top (Luke, 16 Dec: add an item, scroll down, it jumps up).
     const sc = document.scrollingElement || document.documentElement, keepY = sc.scrollTop, sameView = shownTab === tab && host.childElementCount > 0;
     shownTab = tab;
+    // 0.76.0: take the shopping panel out BEFORE rebuilding the page. It used to be inside the old page when innerHTML
+    // replaced it, so it was thrown away with it; putting it "home" afterwards looked it up by id, which can't find a
+    // detached element. Result (Luke, 16 Dec): switch Shopping → Meals → Shopping and the list and saved lists were
+    // gone until the app was restarted (the data itself was always safe in the Store).
+    if (panel && host.contains(panel)) DM.shopPanelHome(panel);
     host.innerHTML = `${tabs()}<div class="hh" data-tab="${tab}">${body}</div>`;
     const spot = host.querySelector('#hhShopHost');
     if (panel) {
       if (spot && !Modal.isOpen('m-shopping')) {
         spot.appendChild(panel);
         if (focused && focused.isConnected) { try { focused.focus({ preventScroll: true }); if (sel) focused.setSelectionRange(sel[0], sel[1]); } catch (_) { /* fine */ } }
-      } else if (!panel.isConnected || panel.closest('#view-household')) DM.shopPanelHome();
+      } else if (!panel.isConnected || panel.closest('#view-household')) DM.shopPanelHome(panel);
     }
     // 0.68.0: on narrow phones the tab strip scrolls; keep the picked tab in view and mark which edges have more tabs.
     const strip = host.querySelector('.hh-tabs'), on = strip && strip.querySelector('.hh-tab.is-on');

@@ -3122,3 +3122,8 @@ html[data-ui-lt340] .qa-grid { grid-template-columns: 1fr; }
 .mn-sp__info { margin: 0 0 calc(12 * var(--spx)); padding: calc(10 * var(--spx)) calc(12 * var(--spx)); border-radius: 12px; background: rgba(var(--blue-rgb), 0.08); font-size: calc(13.5 * var(--fpx)); color: var(--text-soft); overflow-wrap: anywhere; }
 .mn-sp__info { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 .mn-sp__info[hidden] { display: none; }
+
+/* ---------- 0.76.0 — iPhone zoom: every text field stays at 16px or more ----------
+   iPhone Safari zooms the page into any field under 16px. The quick-add boxes (shopping list, saved lists, tasks), the
+   Planner date jump and Settings search followed Display size / Text size down to 11.5px. Pinch-zoom stays allowed. */
+.quickadd__input, .pl-jump__in, .sp-search input, #hubSearch { font-size: max(16px, calc(16 * var(--fpx))); }

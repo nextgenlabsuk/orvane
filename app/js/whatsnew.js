@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.76.0', title: 'Shopping fixes', lines: ['Fixed: your shopping list and saved lists no longer vanish after you switch to another tab and come back.', 'Fixed: iPhone no longer zooms in when you tap Add an item, even with a smaller text size.', 'On a new phone, Shopping says it’s getting your lists while they load, instead of looking empty.'] },
   { v: '0.75.0', title: 'Log your shop', lines: ['Back from the shop? Under In the trolley, tap Paid? Add what it cost and type the total from your receipt.', 'It goes in Money as Food & drink spending, so You have now stays right. Premium.'] },
   { v: '0.74.0', title: 'How many?', lines: ['Tap anything on your shopping list to say how many, with − and +. The number shows next to it, like Milk ×2.', 'Fixed: the Shopping page no longer jumps back to the top after you add something and scroll down.'] },
   { v: '0.73.0', title: 'Money, simpler', lines: ['Money’s Overview now sticks to your cash: You have now, Safe to spend, Coming in and By payday. Fewer repeated figures.', 'After your budgets has moved to Expenses › Categories, next to your budgets, now called Budget left.', 'Add spending, a bill or pay from the + button anywhere. Tapping a bill’s amount opens the bill to edit.'] },

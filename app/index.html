@@ -692,6 +692,27 @@
     </section>
   </div>
 
+  <!-- 0.72.0: What's in your bank? (typed balance, private) -->
+  <div class="modal" id="m-balance" hidden>
+    <div class="modal__scrim" data-action="close-modal"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="mnBalTitle">
+      <div class="sheet__head"><span class="sheet__grab" aria-hidden="true"></span>
+        <div class="sheet__titlebar"><h2 id="mnBalTitle">What’s in your bank?</h2><button type="button" class="icon-btn" data-action="close-modal" aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div></div>
+      <form class="sheet__form" id="mnBalForm" novalidate>
+        <div class="sheet__scroll">
+          <p class="fine">Check your banking app and type the balance you see now. Hivora then adds pay that comes in and takes off bills and spending after this, so “You have now” matches your bank.</p>
+          <div class="field"><label class="field__label" for="mnBalAmount">Balance now (£)</label><input class="input mn-bal__amount" id="mnBalAmount" type="text" inputmode="decimal" maxlength="12" autocomplete="off" placeholder="0.00"></div>
+          <label class="mn-bal__over"><input type="checkbox" id="mnBalOver"> I’m overdrawn (this is a minus figure)</label>
+          <div id="mnBalCheck"></div>
+          <p class="field__error" id="mnBalError" role="alert"></p>
+          <p class="fine">Only on your account: your partner never sees it. Hivora never connects to your bank.</p>
+          <button type="button" class="btn btn--sm btn--ghost" id="mnBalRemove" data-action="mn-bal-remove" hidden>Stop using a bank balance</button>
+        </div>
+        <div class="sheet__actions"><button type="submit" class="btn btn--primary">Save balance</button></div>
+      </form>
+    </section>
+  </div>
+
   <!-- 0.69.0: one payment of a pay: did it arrive? (amount + day it arrived, didn't come, undo) -->
   <div class="modal" id="m-payin" hidden>
     <div class="modal__scrim" data-action="close-modal"></div>

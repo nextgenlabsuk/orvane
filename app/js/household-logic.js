@@ -6,7 +6,7 @@
      chore  label = title, value = JSON {e: every, u: due, l: last done, x: done(1), t: note}
    ========================================================================== */
 
-export const KINDS = ['note', 'date', 'chore', 'amount', 'budget', 'spend', 'income'];
+export const KINDS = ['note', 'date', 'chore', 'amount', 'budget', 'spend', 'income', 'balance'];   // 0.72.0 balance: the bank balance you typed (private, never shared)
 export const INCOME_FREQ = ['monthly', 'fourweekly', 'fortnightly', 'weekly', 'once'];
 export const SPEND_CATS = ['food', 'bills', 'transport', 'home', 'kids', 'fun', 'health', 'other'];
 export const DATE_REPEATS = [['', 'Doesn’t repeat'], ['yearly', 'Every year'], ['monthly', 'Every month']];
@@ -36,12 +36,14 @@ const clean = (s, max) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/[ \t]
    date is settled (older receipts are folded into it so the record stays small). Stored on the pay row itself, so it
    syncs and is shared with a partner along with the pay, and goes when the pay is deleted. */
 export const MAX_GOT = 10;
+/** An ISO timestamp (e.g. 2026-12-16T08:30:00.000Z). */
+export const isStamp = (s) => typeof s === 'string' && s.length <= 30 && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/.test(s);
 export function cleanGot(got, gotTo) {
   const out = {}, keys = got && typeof got === 'object' && !Array.isArray(got) ? Object.keys(got).filter(isDate).sort() : [];
   for (const k of keys) {
     const g = got[k]; const pp = g && typeof g === 'object' ? g.p : NaN;
     if (!Number.isInteger(pp) || pp < 0 || pp > 99999999) continue;
-    out[k] = { p: pp, d: isDate(g.d) ? g.d : k };
+    out[k] = { p: pp, d: isDate(g.d) ? g.d : k, ...(isStamp(g.t) ? { t: g.t } : {}) };   // 0.72.0: t = when it was confirmed
   }
   let to = isDate(gotTo) ? gotTo : '';
   const ks = Object.keys(out).sort();
@@ -50,14 +52,32 @@ export function cleanGot(got, gotTo) {
 }
 const gotJson = (item) => {
   const c = cleanGot(item.got, item.gotTo), r = {};
-  for (const k of Object.keys(c.got)) r[k] = c.got[k].d === k ? [c.got[k].p] : [c.got[k].p, c.got[k].d];
+  for (const k of Object.keys(c.got)) { const g = c.got[k]; r[k] = g.t ? [g.p, g.d, g.t.slice(0, 16)] : g.d === k ? [g.p] : [g.p, g.d]; }   // t kept to the minute
   return { ...(Object.keys(r).length ? { r } : {}), ...(c.gotTo ? { c: c.gotTo } : {}) };
 };
 const gotFrom = (j) => {
   const raw = {};
-  if (j && j.r && typeof j.r === 'object' && !Array.isArray(j.r)) for (const k of Object.keys(j.r)) { const v = j.r[k]; if (Array.isArray(v)) raw[k] = { p: v[0], d: v[1] }; }
+  if (j && j.r && typeof j.r === 'object' && !Array.isArray(j.r)) for (const k of Object.keys(j.r)) { const v = j.r[k]; if (Array.isArray(v)) raw[k] = { p: v[0], d: v[1], t: typeof v[2] === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v[2]) ? `${v[2]}:00.000Z` : undefined }; }
   const c = cleanGot(raw, j && j.c);
   return { ...(Object.keys(c.got).length ? { got: c.got } : {}), ...(c.gotTo ? { gotTo: c.gotTo } : {}) };
+};
+
+/* 0.72.0: the bank balance you typed. pence (may be negative: overdrawn), at = when you typed it (ISO), day = that day,
+   unpaid = ids of bills due by that day that were still unpaid then (so ticking one later takes it off). Private: never shared. */
+export const MAX_UNPAID = 12;
+export function cleanBalance(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const pence = raw.pence;
+  if (!Number.isInteger(pence) || Math.abs(pence) > 99999999 || !isStamp(raw.at) || !isDate(raw.day)) return null;
+  const ids = (l) => (Array.isArray(l) ? [...new Set(l.filter((x) => typeof x === 'string' && x.length > 0 && x.length <= 40))].slice(0, MAX_UNPAID) : []);
+  return { pence, at: raw.at, day: raw.day, unpaid: ids(raw.unpaid), ahead: ids(raw.ahead) };
+}
+const balanceJson = (item) => {
+  const c = cleanBalance(item) || { pence: 0, at: '1970-01-01T00:00:00.000Z', day: '1970-01-01', unpaid: [], ahead: [] };
+  const u = [...c.unpaid], p = [...c.ahead];
+  const make = () => ({ a: c.pence, t: c.at, d: c.day, ...(u.length ? { u } : {}), ...(p.length ? { p } : {}) });
+  while (JSON.stringify(make()).length > LIMITS.value && (p.length || u.length)) (p.length >= u.length ? p : u).pop();   // stay under 500 characters
+  return make();
 };
 
 /* ---- storage form ⇄ cloud row ---- */
@@ -67,6 +87,7 @@ export function encode(item) {
     return JSON.stringify({ a: Number.isInteger(item.pence) ? item.pence : 0, ...(item.dd ? { dd: 1 } : {}), ...(item.bc && item.bc !== 'bills' && SPEND_CATS.includes(item.bc) ? { c: item.bc } : {}) });   // 0.53.0: c = budget category
   }
   if (item.kind === 'amount' || item.kind === 'budget') return JSON.stringify({ a: Number.isInteger(item.pence) ? item.pence : 0 });   // pence; amount: title = a bill's id, budget: title = the spending category
+  if (item.kind === 'balance') return JSON.stringify(balanceJson(item));   // 0.72.0
   if (item.kind === 'income') {   // a pay: pence, how often, one pay date to count from, and (0.69.0) which payments came in
     const base = { a: Number.isInteger(item.pence) ? item.pence : 0, f: item.freq || 'monthly', d: item.date || '' };
     let g = gotJson(item), s = JSON.stringify({ ...base, ...g });
@@ -89,6 +110,7 @@ export function encode(item) {
 }
 export function decode(kind, value) {
   if (kind === 'note') return { text: clean(value, LIMITS.value) };
+  if (kind === 'balance') { try { const j = JSON.parse(value); const c = cleanBalance({ pence: j && j.a, at: j && j.t, day: j && j.d, unpaid: j && j.u, ahead: j && j.p }); return c || { pence: 0, at: '', day: '', unpaid: [], ahead: [] }; } catch (_) { return { pence: 0, at: '', day: '', unpaid: [], ahead: [] }; } }
   if (kind === 'income') { try { const j = JSON.parse(value); return { pence: Number.isInteger(j && j.a) && j.a >= 0 && j.a <= 99999999 ? j.a : 0, freq: INCOME_FREQ.includes(j && j.f) ? j.f : 'monthly', date: isDate(j && j.d) ? j.d : '', ...gotFrom(j) }; } catch (_) { return { pence: 0, freq: 'monthly', date: '' }; } }
   if (kind === 'spend') { try { const j = JSON.parse(value); return { pence: Number.isInteger(j && j.a) && j.a >= 0 && j.a <= 99999999 ? j.a : 0, date: isDate(j && j.d) ? j.d : '', cat: SPEND_CATS.includes(j && j.c) ? j.c : 'other' }; } catch (_) { return { pence: 0, date: '', cat: 'other' }; } }
   if (kind === 'amount' || kind === 'budget') { try { const j = JSON.parse(value); return { pence: Number.isInteger(j && j.a) && j.a >= 0 && j.a <= 99999999 ? j.a : 0, ...(kind === 'amount' && j && (j.dd === 1 || j.dd === true) ? { dd: true } : {}), ...(kind === 'amount' && j && j.c !== 'bills' && SPEND_CATS.includes(j.c) ? { bc: j.c } : {}) }; } catch (_) { return { pence: 0 }; } }
@@ -104,6 +126,7 @@ export function normalise(raw) {
   const title = clean(raw.title, LIMITS.title).replace(/\n/g, ' ');
   if (!title) return null;
   if (raw.kind === 'income') return Number.isInteger(raw.pence) && raw.pence > 0 && raw.pence <= 99999999 && isDate(raw.date) ? { kind: 'income', title, text: '', pence: raw.pence, freq: INCOME_FREQ.includes(raw.freq) ? raw.freq : 'monthly', date: raw.date, ...(() => { const c = cleanGot(raw.got, raw.gotTo); return { ...(Object.keys(c.got).length ? { got: c.got } : {}), ...(c.gotTo ? { gotTo: c.gotTo } : {}) }; })() } : null;
+  if (raw.kind === 'balance') { const c = cleanBalance(raw); return c ? { kind: 'balance', title, text: '', ...c } : null; }
   if (raw.kind === 'spend') return Number.isInteger(raw.pence) && raw.pence > 0 && raw.pence <= 99999999 && isDate(raw.date) ? { kind: 'spend', title, text: '', pence: raw.pence, date: raw.date, cat: SPEND_CATS.includes(raw.cat) ? raw.cat : 'other' } : null;
   if (raw.kind === 'budget') return SPEND_CATS.includes(title) && Number.isInteger(raw.pence) && raw.pence > 0 && raw.pence <= 99999999 ? { kind: 'budget', title, text: '', pence: raw.pence } : null;
   if (raw.kind === 'amount') return Number.isInteger(raw.pence) && raw.pence >= 0 && raw.pence <= 99999999 ? { kind: 'amount', title, text: '', pence: raw.pence, ...(raw.dd === true ? { dd: true } : {}), ...(raw.bc !== 'bills' && SPEND_CATS.includes(raw.bc) ? { bc: raw.bc } : {}) } : null;

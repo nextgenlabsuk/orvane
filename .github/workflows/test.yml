@@ -48,3 +48,4 @@ jobs:
           name: test-logs
           path: tests/.logs/
           retention-days: 7
+          include-hidden-files: true

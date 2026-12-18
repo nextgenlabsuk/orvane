@@ -39,7 +39,7 @@ jobs:
         run: node --experimental-strip-types --no-warnings tests/release_guard_test.mjs
 
       - name: Run the whole suite
-        run: npm test
+        run: npm test -- --jobs 1
 
       - name: Keep the test output if something failed
         if: failure()

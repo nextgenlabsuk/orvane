@@ -3147,3 +3147,195 @@ html[data-ui-lt340] .qa-grid { grid-template-columns: 1fr; }
 .slpick__slot { flex: 1; }
 .slpick__day.is-on, .slpick__slot.is-on { background: var(--grad-accent); color: var(--on-accent); border-color: transparent; }
 .slpick__note { margin: 0; font-size: calc(13 * var(--fpx)); color: var(--gold-text); font-weight: 600; }
+
+
+/* HIVORA 2026 CRISP MINIMALIST RESKIN
+   Styling-only overrides. Existing DOM, routes, controls and behaviours remain intact. */
+:root {
+  --navy-950: #09090B;
+  --navy-900: #09090B;
+  --navy-850: #111114;
+  --navy-800: #18181B;
+  --navy-700: #27272A;
+  --page-bg: #09090B;
+  --card-a: rgba(255,255,255,0.035);
+  --card-b: rgba(255,255,255,0.035);
+  --line: rgba(255,255,255,0.07);
+  --line-strong: rgba(255,255,255,0.12);
+  --text: #FFFFFF;
+  --text-soft: #E4E4E7;
+  --muted: #A1A1AA;
+  --faint: #A1A1AA;
+  --ice: #FFFFFF;
+  --hive-gold: #FFC95C;
+  --hive-navy: #101B50;
+  --blue: #FFC95C;
+  --blue-400: #FFC95C;
+  --blue-rgb: 255,201,92;
+  --blue2-rgb: 16,185,129;
+  --cyan: #10B981;
+  --green-text: #10B981;
+  --low: #10B981;
+  --high: #F43F5E;
+  --med: #FFC95C;
+  --accent-text: #FFC95C;
+  --on-accent: #101B50;
+  --on-gold: #101B50;
+  --gold-1: #FFC95C;
+  --gold-text: #FFC95C;
+  --toast-bg: rgba(9,9,11,0.97);
+  --field-bg: rgba(255,255,255,0.035);
+  --inset: rgba(255,255,255,0.025);
+  --bar-bg: rgba(0,0,0,0.65);
+  --sheet-bg: #18181B;
+  --glass-blur: 24px;
+  --glass-hi: rgba(255,255,255,0.10);
+  --pop-shadow: 0 18px 40px -10px rgba(0,0,0,0.65);
+  --shadow-card: none;
+  --shadow-soft: none;
+  --r-xl: 24px;
+  --r-lg: 22px;
+  --r-md: 16px;
+  --r-sm: 11px;
+}
+:root[data-theme="light"] {
+  --navy-950: #F8F9FB;
+  --navy-900: #F8F9FB;
+  --navy-850: #FFFFFF;
+  --navy-800: #FFFFFF;
+  --navy-700: #E9EDF2;
+  --page-bg: #F8F9FB;
+  --card-a: #FFFFFF;
+  --card-b: #FFFFFF;
+  --line: rgba(15,23,42,0.06);
+  --line-strong: rgba(15,23,42,0.11);
+  --text: #0F172A;
+  --text-soft: #334155;
+  --muted: #64748B;
+  --faint: #64748B;
+  --ice: #0F172A;
+  --blue: #FFC95C;
+  --blue-400: #FFC95C;
+  --blue-rgb: 255,201,92;
+  --blue2-rgb: 16,185,129;
+  --cyan: #10B981;
+  --green-text: #10B981;
+  --low: #10B981;
+  --high: #F43F5E;
+  --med: #FFC95C;
+  --accent-text: #101B50;
+  --on-accent: #101B50;
+  --on-gold: #101B50;
+  --gold-1: #FFC95C;
+  --gold-text: #805A16;
+  --toast-bg: rgba(15,23,42,0.96);
+  --field-bg: #FFFFFF;
+  --inset: #F1F5F9;
+  --bar-bg: rgba(0,0,0,0.75);
+  --sheet-bg: #FFFFFF;
+  --glass-blur: 24px;
+  --glass-hi: rgba(255,255,255,0.18);
+  --pop-shadow: 0 2px 10px -4px rgba(15,23,42,0.04);
+  --shadow-card: 0 2px 10px -4px rgba(15,23,42,0.04);
+  --shadow-soft: 0 2px 10px -4px rgba(15,23,42,0.04);
+  --r-xl: 24px;
+  --r-lg: 22px;
+  --r-md: 16px;
+  --r-sm: 11px;
+}
+
+/* Numeric alignment and restrained heading rhythm. */
+body { font-variant-numeric: tabular-nums; }
+h1, h2, h3, .headline h1, .section__head h2 { letter-spacing: -0.02em; }
+.stat__num, .bell__badge, .qa__badge, .datebadge__day { font-variant-numeric: tabular-nums; }
+
+/* Crisp surfaces: no heavy gradients or stacked card shadows. */
+.card, .qa, .task, .row, .mem, .note, .pl-month, .saved__empty {
+  background: var(--card-a);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.card, .overview, .feature { border-radius: 22px; }
+.overview {
+  background: var(--card-a);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.overview::before { display: none; }
+.overview .stat {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.overview .stat__label { color: var(--muted); }
+.task { border-radius: 14px; }
+.rows { gap: 0; }
+.rows .row {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.rows .row:last-child { border-bottom: 0; }
+.rows .row + .row { margin-top: 0; }
+.saved__empty { border-style: dashed; }
+
+/* 32px header controls, retaining the original buttons and targets. */
+.topbar__actions { gap: 8px; }
+.topbar__actions > .bell,
+.topbar__actions > .avatar {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+.topbar__actions > .bell .icon { width: 17px; height: 17px; }
+.topbar__actions > .avatar { font-size: 12px; }
+.topbar__actions > .avatar .icon { width: 16px; height: 16px; }
+.wordmark { letter-spacing: -0.02em; }
+
+/* Floating black-glass dock. Existing tab links and the separate Quick Add
+   button retain their IDs, hrefs, data-actions and event handling. */
+.nav {
+  background: rgba(0,0,0,0.65);
+  border: 1px solid rgba(255,255,255,0.14);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 18px 40px -10px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.18);
+  border-radius: 24px;
+}
+:root[data-theme="light"] .nav { background: rgba(0,0,0,0.75); }
+.nav__item { color: rgba(255,255,255,0.55); }
+.nav__item[aria-current="page"] {
+  color: #FFC95C;
+  background: rgba(255,255,255,0.15);
+  box-shadow: none;
+}
+.nav__item[aria-current="page"] .icon { color: #FFC95C; transform: none; }
+.nav__item .icon { color: inherit; }
+.qa-fab {
+  width: 54px;
+  height: 54px;
+  color: #101B50;
+  background: #FFC95C;
+  border: 1px solid rgba(255,255,255,0.22);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.24);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.qa-fab__glow { display: none; }
+.qa-fab .icon { width: 25px; height: 25px; }
+.qa-fab:focus-visible { outline: 3px solid #10B981; outline-offset: 3px; }
+
+/* Focus and state colours remain distinct in both appearance modes. */
+:focus-visible { outline-color: #10B981; }
+.check.is-done, .task.is-done .check { background: #10B981; border-color: #10B981; }
+.task.pri-high, .row--danger { --pc: #F43F5E; }
+@media (prefers-reduced-transparency: reduce) {
+  .nav { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

@@ -11,8 +11,9 @@ export function makeSharedDot(DM) {
     const label = mine ? `Shared with ${name}` : `Added by ${name}`;
     // The partner's own items carry their initial (Luke, 22 Dec: "I almost deleted the musculoskeletal thinking it was
     // old when Sonya shared it with me"). A plain dot was too easy to miss. Photos would need a database change.
-    const initial = mine ? '' : esc((Array.from(name.trim())[0] || '?').toUpperCase());
-    return `<span class="shared-dot${mine ? '' : ' shared-dot--theirs'}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${initial ? `<span aria-hidden="true">${initial}</span>` : ''}</span>`;
+    const initial = mine ? '' : esc(  // drawn by CSS (::after) so it stays out of the item's text
+      (Array.from(name.trim())[0] || '?').toUpperCase());
+    return `<span class="shared-dot${mine ? '' : ' shared-dot--theirs'}" role="img" aria-label="${esc(label)}" title="${esc(label)}"${initial ? ` data-i="${initial}"` : ''}></span>`;
   }
   /** "Sonya" when the partner added this item, else ''. */
   sharedDot.addedBy = (item) => {

@@ -51,7 +51,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   // The shared dot elsewhere now carries the partner's initial
   await page.evaluate(() => { DAYMATE.Store.applyRemote([{ col: 'shopping', id: 'sh2', item: { id: 'sh2', name: 'Bread', quantity: '', category: 'bakery', checked: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), circleId: 'c1', ownerId: 'p' } }]); });
   await page.evaluate(() => document.querySelector('[data-action=open-shopping]').click()); await page.waitForSelector('.shop__item .shared-dot--theirs');
-  ok('shopping: Sonya\'s item shows "S" in its marker', (await page.$eval('.shop__item .shared-dot--theirs', (e) => e.textContent.trim())) === 'S');
+  ok('shopping: Sonya\'s item shows "S" in its marker', (await page.$eval('.shop__item .shared-dot--theirs', (e) => e.dataset.i + '|' + getComputedStyle(e, '::after').content)) === 'S|"S"');
   ok('no page errors', errors.length === 0, errors.join(' | '));
   
   await browser.close(); server.close();

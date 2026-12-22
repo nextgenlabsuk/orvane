@@ -44,7 +44,7 @@
   const APP = {
     name: 'Hivora',
     tagline: 'Your Life, Better Organised.',
-    version: '0.89.0',
+    version: '0.90.0',
     stage: 3,
     storageKey: 'daymate:v1',          // anonymous / signed-out data (unchanged from Part 1)
     userKeyPrefix: 'daymate:u:',       // per-user cache once signed in
@@ -1081,7 +1081,7 @@
     const items = [];
     Store.state.reminders.forEach((r) => {
       if (r.done) return;
-      items.push({ type: r.kind, id: r.id, title: r.title, date: r.date, time: r.time, note: r.note, location: r.kind === 'event' ? r.location : '', organisation: r.organisation, building: r.building, phone: r.phone, parking: r.parking, overdue: isReminderOverdue(r, today, hm) });
+      items.push({ type: r.kind, id: r.id, title: r.title, date: r.date, time: r.time, note: r.note, location: r.kind === 'event' ? r.location : '', organisation: r.organisation, building: r.building, phone: r.phone, parking: r.parking, circleId: r.circleId, ownerId: r.ownerId, overdue: isReminderOverdue(r, today, hm) });
     });
     Store.state.tasks.forEach((t) => {
       if (t.completed || t.date <= today) return;
@@ -1333,24 +1333,38 @@
   }
 
   /* ---- Home: upcoming ---- */
+  /** The partner's name when they added this (shared) item, else ''. Same rule as js/shared-dot.js. */
+  function addedByPartner(it) {
+    const c = Account.circle;
+    if (!c || !it || !it.circleId || it.circleId !== c.id || !it.ownerId) return '';
+    const members = c.members || [];
+    if (members.some((m) => m.me && m.id === it.ownerId)) return '';
+    const o = members.find((m) => m.id === it.ownerId) || members.find((m) => !m.me);
+    return (o && o.name) || 'Your partner';
+  }
+  /** The last day "Upcoming" shows without tapping Later: today and the next 6 days. */
+  const upWeekEnd = (today) => addDays(today, 6);
   function upcomingRow(it, today) {
     const isNew = !ui.seen.has(`u-${it.id}`);
     const chipCls = it.type === 'event' ? ' up__chip--event' : it.type === 'task' ? ' up__chip--task' : '';
     const chipIcon = it.type === 'task' ? 'list' : kindIcon(it.type);
     const typeLabel = it.type === 'task' ? 'Task' : kindLabel(it.type);
-    const when = [it.overdue ? `<span class="meta--overdue">Overdue</span>` : '', esc(`${typeLabel}${it.time ? ` · ${it.time}` : ''}${it.overdue ? ` · ${dayLabel(it.date, today)}` : ''}`)].join('');
+    const by = addedByPartner(it);
+    const when = [it.overdue ? `<span class="meta--overdue">Overdue</span>` : '', esc(`${typeLabel}${it.time ? ` · ${it.time}` : ''}${it.overdue ? ` · ${dayLabel(it.date, today)}` : ''}`),
+      by ? ` · <span class="up__by">${esc(by)} added</span>` : ''].join('');
+    const who = by ? `<span class="up__who" role="img" aria-label="Added by ${esc(by)}">${esc((Array.from(by.trim())[0] || '?').toUpperCase())}</span>` : '';
     const editAction = it.type === 'task' ? 'edit-task' : 'edit-reminder';
     const delAction = it.type === 'task' ? 'delete-task' : 'delete-reminder';
     return `
       <li class="up${isNew ? ' is-new' : ''}" data-id="${esc(it.id)}">
-        <span class="up__chip${chipCls}">${icon(chipIcon)}</span>
+        <span class="up__chip${chipCls}">${icon(chipIcon)}${who}</span>
         <button type="button" class="up__body" data-action="${editAction}" aria-label="Edit: ${esc(it.title)}">
           <span class="up__title">${esc(it.title)}</span>
           <span class="up__meta">${when}</span>
         </button>
         ${it.type === 'task' ? '' : `<button type="button" class="tick" data-action="toggle-reminder" aria-pressed="false" aria-label="Mark done: ${esc(it.title)}">${icon('check')}</button>`}
         <button type="button" class="icon-btn icon-btn--danger" data-action="${delAction}" aria-label="Delete: ${esc(it.title)}">${icon('trash')}</button>
-        ${it.type === 'event' ? locHtml(it.location) + apptHtml(it) : ''}
+        ${it.type === 'event' && (it.overdue || it.date === today) ? locHtml(it.location) + apptHtml(it) : ''}
       </li>`;
   }
 
@@ -1358,12 +1372,17 @@
     const host = $('#upcomingList');
     const today = todayStr();
     const all = upcomingItems();
-    const LIMIT = 5;
-    const shown = ui.upExpanded ? all : all.slice(0, LIMIT);
+    // This week first (overdue + today + the next 6 days), all of them; anything later sits behind "Later" (Luke, 22 Dec).
+    const end = upWeekEnd(today);
+    const week = all.filter((it) => it.overdue || it.date <= end);
+    const later = all.length - week.length;
+    const shown = ui.upExpanded ? all : week;
     const doneReminders = Store.state.reminders.filter((r) => r.done).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
     let html = '';
-    if (!shown.length) {
+    if (!shown.length && later) {
+      html += `<p class="up-none">Nothing due this week.</p>`;
+    } else if (!shown.length) {
       html += emptyState({ iconName: 'bell', title: 'Nothing coming up', text: 'Add a reminder or appointment so you never have to remember it yourself.', button: { action: 'add-reminder', label: 'Add a reminder' } });
     } else {
       const groups = [];
@@ -1378,9 +1397,9 @@
         const cls = g.key === 'overdue' ? ' is-overdue' : g.key === today ? ' is-today' : '';
         return `<div class="upgroup"><h3 class="upgroup__label${cls}">${esc(label)}</h3><ul class="uplist">${g.items.map((it) => upcomingRow(it, today)).join('')}</ul></div>`;
       }).join('');
-      if (all.length > LIMIT) {
-        html += `<div class="up-more"><button type="button" class="link-btn" data-action="toggle-upcoming">${ui.upExpanded ? 'Show less' : `Show all ${all.length}`}</button></div>`;
-      }
+    }
+    if (later) {
+      html += `<div class="up-more"><button type="button" class="link-btn" data-action="toggle-upcoming">${ui.upExpanded ? 'Just this week' : `Later · ${later} more`}</button></div>`;
     }
 
     if (doneReminders.length) {

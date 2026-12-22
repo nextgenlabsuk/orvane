@@ -3620,3 +3620,75 @@ body { --card-b: var(--card-a); --shadow-card: none; --shadow-soft: none; --glas
 :root:not([data-theme="light"]) .pl-mode.is-on, :root:not([data-theme="light"]) .pl-cats .chip.is-on,
 :root:not([data-theme="light"]) .filter__btn[aria-selected="true"], :root:not([data-theme="light"]) .tabs__btn[aria-selected="true"] { color: var(--text); }
 .askbar [class*="__ic"], .askbar .ai-mark { box-shadow: none; }
+
+/* ==========================================================================
+   0.88.0 — Settings refresh (Luke, 22 Dec: cleaner calendar/fintech layout). Landing page only;
+   every page, toggle and handler behind it is unchanged.
+   - Sticky header (title, sync pill, search) that sits below the iOS status bar once stuck
+   - Profile + sharing in one card, four sections, a muted one-line subtitle on every row
+   - Soft tinted icon squares; the orb docks to the corner on Settings so it never covers a label
+   ========================================================================== */
+:root[data-route="more"][data-sp="home"] .topbar .headline { display: none; }
+.sp-top { position: sticky; top: var(--safe-t); z-index: 30; margin: 0 calc(-20 * var(--spx)); padding: calc(4 * var(--spx)) calc(20 * var(--spx)) calc(12 * var(--spx)); background: transparent; transition: background-color 0.2s ease, box-shadow 0.2s ease; }
+.sp-top.is-stuck { background: var(--page-bg); box-shadow: 0 1px 0 var(--line); }
+.sp-top.is-stuck::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--safe-t); background: var(--page-bg); }
+.sp-top__row { display: flex; align-items: center; justify-content: space-between; gap: calc(12 * var(--spx)); }
+.sp-top__title { margin: 0; font-size: calc(30 * var(--fpx)); line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; color: var(--text); }
+.sp-sync { flex: none; display: inline-flex; align-items: center; gap: calc(6 * var(--spx)); padding: calc(4 * var(--spx)) calc(10 * var(--spx)); border-radius: 999px; border: 1px solid var(--line); background: var(--card-a); font-size: calc(11.5 * var(--fpx)); font-weight: 600; color: var(--muted); white-space: nowrap; }
+.sp-sync .sync-dot { width: calc(7 * var(--px)); height: calc(7 * var(--px)); margin: 0; }
+.sp-home .sp-top .sp-search { margin-top: calc(10 * var(--spx)); }
+.sp-home .group-title.sp-sec { margin-top: calc(22 * var(--spx)); }
+.sp-home #hubResults:not(:empty) { margin-top: calc(12 * var(--spx)); }
+
+/* Rows: title + one muted subtitle line, value on the right */
+.sp-home .row { min-height: calc(58 * var(--px)); }
+.sp-home .row__text { min-width: 0; }
+.sp-home .row__text strong { display: block; font-size: calc(15 * var(--fpx)); font-weight: 600; line-height: 1.25; }
+.sp-home .row__text small { display: block; margin-top: calc(2 * var(--spx)); font-size: calc(12.5 * var(--fpx)); line-height: 1.3; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-home .row__val, .sp-home .row:has(.row__val) .row__val { flex: 0 1 auto; max-width: 34%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: calc(13.5 * var(--fpx)); color: var(--muted); text-align: right; }
+.sp-home .row:has(.row__val) .row__text { flex: 1 1 auto; min-width: 0; }
+
+/* Soft icon squares (rounded-xl) */
+.sp-home .row__icon { width: calc(34 * var(--px)); height: calc(34 * var(--px)); border-radius: 11px; }
+.sp-home .row__icon .icon { width: calc(18 * var(--px)); height: calc(18 * var(--px)); }
+.sp-home .row__icon--blue { color: #2f6bff !important; background: rgba(47, 107, 255, 0.12) !important; }
+.sp-home .row__icon--violet { color: #7155e8 !important; background: rgba(113, 85, 232, 0.12) !important; }
+.sp-home .row__icon--green { color: #128a58 !important; background: rgba(18, 150, 95, 0.12) !important; }
+.sp-home .row__icon--orange { color: #d4680f !important; background: rgba(229, 118, 26, 0.13) !important; }
+.sp-home .row__icon--cyan { color: #127fbb !important; background: rgba(21, 146, 214, 0.12) !important; }
+.sp-home .row__icon--grey { color: #4f5872 !important; background: rgba(91, 102, 144, 0.12) !important; }
+.sp-home .row__icon--gold { color: #8a5f00 !important; background: rgba(255, 201, 92, 0.25) !important; }
+.sp-home .row--danger .row__icon { color: #d93a40; background: rgba(229, 72, 77, 0.11); }
+.sp-home .row--danger strong { color: #d93a40; }
+:root:not([data-theme="light"]) .sp-home .row__icon--blue { color: #8fb0ff !important; background: rgba(47, 107, 255, 0.2) !important; }
+:root:not([data-theme="light"]) .sp-home .row__icon--violet { color: #b3a2ff !important; background: rgba(122, 92, 255, 0.2) !important; }
+:root:not([data-theme="light"]) .sp-home .row__icon--green { color: #6fd6a6 !important; background: rgba(18, 150, 95, 0.22) !important; }
+:root:not([data-theme="light"]) .sp-home .row__icon--orange { color: #ffb070 !important; background: rgba(229, 118, 26, 0.22) !important; }
+:root:not([data-theme="light"]) .sp-home .row__icon--cyan { color: #7cc9f2 !important; background: rgba(21, 146, 214, 0.22) !important; }
+:root:not([data-theme="light"]) .sp-home .row__icon--grey { color: #b6bdd4 !important; background: rgba(150, 160, 200, 0.16) !important; }
+:root:not([data-theme="light"]) .sp-home .row__icon--gold { color: #ffd27a !important; background: rgba(255, 201, 92, 0.18) !important; }
+:root:not([data-theme="light"]) .sp-home .row--danger .row__icon { color: #ff8a8f; background: rgba(229, 72, 77, 0.2); }
+:root:not([data-theme="light"]) .sp-home .row--danger strong { color: #ff8a8f; }
+
+/* Profile & household: one card */
+.sp-home .sp-profile .account__avatar { width: calc(46 * var(--px)); height: calc(46 * var(--px)); flex: none; }
+.sp-home .sp-email { max-width: 100%; }
+.sp-home .plan-tag { flex: none; white-space: nowrap; }
+.sp-home .plan-tag--premium { color: #7a5400; background: rgba(255, 201, 92, 0.2); border: 1px solid rgba(255, 201, 92, 0.6); }
+:root:not([data-theme="light"]) .sp-home .plan-tag--premium { color: #ffd27a; background: rgba(255, 201, 92, 0.12); border-color: rgba(255, 201, 92, 0.35); }
+.sp-share--in { border-top: 1px solid var(--line); }
+.sp-share--in > .group-title { display: none; }
+.sp .sp-share--in .rows.share { border: 0; border-radius: 0; background: none; box-shadow: none; margin: 0; }
+.sp-share--in .share__msg:empty { display: none; }
+
+/* Footer */
+.sp-home .about { margin-top: calc(26 * var(--spx)); }
+.sp-home .about strong { letter-spacing: 0; color: var(--text-soft); }
+
+/* The orb slides away while you scroll through Settings, and comes back at the top and at the end of the page
+   (which keeps room below the last row), so it never sits on a label or value */
+@media (max-width: 899.98px) {
+  :root[data-route="more"][data-orb-away] body:not(.orb-open) .orb__btn { transform: translateY(calc(140 * var(--px))); opacity: 0; pointer-events: none; }
+  :root[data-route="more"] #view-more { padding-bottom: calc(76 * var(--spx)); }
+}
+.sp-home .row__badge { color: var(--text-soft); background: rgba(var(--ov), 0.08); font-weight: 650; }

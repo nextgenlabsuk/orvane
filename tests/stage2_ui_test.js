@@ -93,8 +93,8 @@ const vis = (page, sel) => page.evaluate((s) => { const e = document.querySelect
   { const { ctx, page } = await boot(browser, base, { width: 390, height: 844 }, { seen: true });
     await go(page, '#/more');
     const rows = await page.$$eval('#view-more .row strong', (n) => n.map((x) => x.textContent.trim()));
-    ok('Settings: "Notification settings" no longer duplicates Notifications', !rows.includes('Notification settings') && rows.filter((r) => r === 'Notifications').length === 1, rows.join('|'));
-    ok('Settings: Money and Memory labelled accurately', rows.includes('Money') && !/Early preview/i.test(await page.textContent('#view-more')) /* 0.73.0 (spec change): no longer a preview */);
+    ok('Settings: "Notification settings" no longer duplicates Notifications', !rows.includes('Notification settings') && rows.filter((r) => r === 'Notifications & alerts').length === 1, rows.join('|'));   // 0.88.0 (spec change): renamed
+    ok('Settings: Money and Memory labelled accurately', rows.includes('Money & accounts') /* 0.88.0 (spec change) */ && !/Early preview/i.test(await page.textContent('#view-more')) /* 0.73.0 (spec change): no longer a preview */);
     const prem = await page.$$eval('#view-more [data-action="open-premium"]', (n) => n.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).display !== 'none'; }).length);
     ok('Settings: one Premium entry on this screen', prem === 1, String(prem));
     for (const h of ['#/home', '#/planner', '#/wellbeing', '#/household']) { await go(page, h); const c = await page.evaluate(() => [...document.querySelectorAll('.view:not([hidden]) [data-action="open-premium"], .view:not([hidden]) .promo')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).display !== 'none'; }).length); ok(`${h}: at most one Premium entry`, c <= 1, String(c)); }

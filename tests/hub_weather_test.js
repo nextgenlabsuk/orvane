@@ -96,9 +96,9 @@ let base;
   await page.evaluate(() => { location.hash = '#/more'; }); await page.waitForTimeout(400);
   const landing = await page.textContent('#view-more');
   ok('hub: profile row links to Account details', !!(await page.$('#view-more a.sp-profile[href="#/more/account"][aria-label="Account details"]')));
-  for (const t of ['Notifications', 'AI & Weather', 'Personalisation', 'Navigation', 'Privacy & Data', 'Help & About']) ok(`hub: category "${t}" listed`, landing.includes(t));
-  for (const t of ['Notification centre', 'Ask Hivora', 'Memory', 'Check for updates', 'Download a backup', 'Hivora Premium', 'Set up your profile'].map((x) => x)) ok(`hub: existing option kept — ${t}`, landing.includes(t) || (t === 'Set up your profile' && /Alex/.test(landing)));
-  ok('hub: sync status line kept', !!(await page.$('#view-more .sync-line')));
+  for (const t of ['Notifications & alerts', 'Calendar & weather', 'Appearance & theme', 'Navigation & orb', 'Privacy & Data', 'Help & About']) ok(`hub: category "${t}" listed`, landing.includes(t));   // 0.88.0 (spec change): new row names
+  for (const t of ['Ask Hivora', 'Memory', 'Help & About', 'Download a backup', 'Hivora Premium', 'Set up your profile'].map((x) => x)) ok(`hub: existing option kept — ${t}`, landing.includes(t) || (t === 'Set up your profile' && /Alex/.test(landing)));   // 0.88.0 (spec change): Notification centre row removed (the bell opens it); Check for updates lives in Help & About
+  ok('hub: sync status kept (0.88.0: as a pill in the header)', !!(await page.$('#view-more .sp-sync')));
   const pages = { account: 'open-settings', notifications: 'open-notify-prefs', ai: 'hub-memory-suggest', weather: 'weather-locate', appearance: 'look-palette', privacy: 'Privacy policy', data: 'export-data', help: 'Contact support' };
   for (const [p, needle] of Object.entries(pages)) {
     await page.evaluate((p) => { location.hash = '#/more/' + p; }, p); await page.waitForTimeout(250);

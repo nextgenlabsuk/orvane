@@ -10,6 +10,8 @@ import { getThemePref, setThemePref } from './theme.js';
 import { settingsHtml as weatherSettings, state as wx } from './weather.js';
 import { avatarInner } from './avatar.js';
 import { describePlan } from './billing.js';
+import { moneyHeadline, inheritAmounts, amountMap, payCfg, formatPence } from './money-logic.js';
+import { readP } from './look.js';
 import { lookSettingsHtml, lookSummary } from './look.js';
 import { widgetsSettingsHtml } from './homewidgets.js';
 import { pagesSettingsHtml } from './pagewidgets.js';
@@ -264,7 +266,7 @@ export function initSettingsHub(DM) {
   }
   const group = (title, inner) => `<h3 class="group-title sp-sec">${esc(title)}</h3><div class="rows">${inner}</div>`;
   // iOS-style landing: one line per row, a coloured icon square, the current value on the right. Pages keep their details.
-  const pageRow = (k, extra = {}) => { const p = PAGES[k]; return row({ href: `#/more/${k}`, icon: extra.icon || p.icon, tint: extra.tint, title: extra.title || p.title, value: extra.value !== undefined ? extra.value : valueFor(k) }); };
+  const pageRow = (k, extra = {}) => { const p = PAGES[k]; return row({ href: `#/more/${k}`, icon: extra.icon || p.icon, tint: extra.tint, title: extra.title || p.title, sub: extra.sub, value: extra.value !== undefined ? extra.value : valueFor(k) }); };
   function subscriptionRow(info) {
     if (!Account.user) return '';
     if (!Account.planKnown()) return row({ href: '#/more/account', icon: 'receipt', tint: 'gold', title: 'Subscription', value: 'Checking…' });
@@ -273,50 +275,85 @@ export function initSettingsHub(DM) {
     if (info.plan === 'premium') return row({ href: '#/more/account', icon: 'receipt', tint: 'gold', title: 'Subscription', value: d.line });
     return '';   // free plan: the Premium card at the top of this screen is the one place to upgrade
   }
+  /* 0.88.0: short live summary for the Money row, from the same function Money leads with (never re-added here). */
+  function moneySummary() {
+    try {
+      const st = Store.state; const P = readP(DM); const t = new Date();
+      const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+      const h = moneyHeadline(st.household || [], st.reminders || [], inheritAmounts(st.reminders || [], amountMap(st.household || [])), today,
+        payCfg({ day: P.payDay, end: P.payEnd, dates: P.payDates }), !!(DM.Entitlements && DM.Entitlements.has('budgeting')));
+      if (!h || !h.kind || typeof h.pence !== 'number') return '';
+      const amt = formatPence(Math.abs(h.pence)).replace(/\.00$/, '');
+      if (h.pence < 0) return `Short ${amt}`;
+      return { have: `${amt} now`, safe: `${amt} safe`, spare: `${amt} spare`, left: `${amt} left` }[h.kind] || '';
+    } catch (_) { return ''; }
+  }
+  /* 0.88.0: the sync pill in the sticky header */
+  function syncPill() {
+    if (!Account.user) return { cls: 'local', text: 'On this device' };
+    const st = Account.syncState;
+    if (st === 'synced') {
+      const mins = Account.syncedAt ? Math.floor((Date.now() - Account.syncedAt) / 60000) : 0;
+      return { cls: 'synced', text: `Synced · ${mins < 1 ? 'just now' : mins < 60 ? `${mins} min ago` : 'earlier'}` };
+    }
+    return { cls: st || 'local', text: { syncing: 'Syncing…', offline: 'Offline', error: 'Sync problem' }[st] || 'Signed in' };
+  }
   function landing(info) {
     const name = Store.state.settings.name; const email = Account.user ? Account.user.email : '';
     const known = Account.planKnown();
+    const plan = known && Account.user ? describePlan(Account) : null;
+    const pill = !plan ? '' : plan.lifetime ? 'Lifetime Premium' : plan.shared ? 'Premium · shared' : info.planLabel;
+    const manage = plan && plan.canManage ? row({ action: 'manage-subscription', icon: 'receipt', tint: 'gold', title: 'Manage subscription', sub: plan.line, chev: false }) : '';
+    const sync = syncPill();
+    const mems = Store.state.memories.length;
     return `<div class="preview-wrap sp sp-home">
+      <div class="sp-top" id="spTop">
+        <div class="sp-top__row"><h1 class="sp-top__title">Settings</h1>
+          <span class="sp-sync sp-sync--${esc(sync.cls)}" role="status" title="${esc(info.syncLine)}"><i class="sync-dot sync-dot--${esc(Account.user ? Account.syncState : 'local')}"></i>${esc(sync.text)}</span></div>
+        <label class="sp-search"><span class="sr-only">Search settings</span>${icon('search')}<input id="hubSearch" type="search" placeholder="Search settings…" value="${esc(hub.q)}" autocomplete="off" enterkeyhint="search"></label>
+      </div>
+      <div id="hubResults">${searchResults()}</div>
+
+      <h3 class="group-title sp-sec">Profile &amp; household</h3>
       <div class="rows sp-me">
         <a class="row sp-profile" href="#/more/account" aria-label="Account details">
           <span class="account__avatar">${avatarInner(DM, name)}</span>
-          <span class="row__text"><strong>${name ? esc(name) : 'Set up your profile'}</strong><small>${email ? esc(email) : (name ? 'Profile, photo and name' : 'Add your name for a personal greeting')}</small></span>
-          ${known && Account.user ? `<span class="plan-tag">${esc(info.planLabel)}</span>` : ''}
+          <span class="row__text"><strong>${name ? esc(name) : 'Set up your profile'}</strong><small class="sp-email">${email ? esc(email) : (name ? 'Profile, photo and name' : 'Add your name for a personal greeting')}</small></span>
+          ${pill ? `<span class="plan-tag${plan && plan.premium ? ' plan-tag--premium' : ''}">${esc(pill)}</span>` : ''}
           ${icon('chevron', 'row__chev')}
         </a>
-        ${Account.user ? '' : row({ action: 'open-auth', attrs: ' data-mode="signin"', icon: 'lock', tint: 'blue', title: 'Sign in or create an account' })}
-        ${Account.showUpsell() ? row({ action: 'open-premium', icon: 'sparkles', tint: 'gold', title: 'Hivora Premium', value: 'Try it', cls: 'row--premium' }) : ''}
-        ${subscriptionRow(info)}
+        ${Account.user ? '' : row({ action: 'open-auth', attrs: ' data-mode="signin"', icon: 'lock', tint: 'blue', title: 'Sign in or create an account', sub: 'Back up and sync, and share with a partner' })}
+        ${Account.showUpsell() ? row({ action: 'open-premium', icon: 'sparkles', tint: 'gold', title: 'Hivora Premium', sub: 'Budgets, more AI and one plan for you both', value: 'Try it', cls: 'row--premium' }) : ''}
+        ${manage}
+        ${Account.user ? '<div id="shareSection" class="sp-share sp-share--in"></div>' : ''}
       </div>
-      <p class="sync-line" role="status"><i class="sync-dot sync-dot--${esc(Account.user ? Account.syncState : 'local')}"></i>${esc(info.syncLine)}</p>
-
-      ${Account.user ? '<div id="shareSection" class="sp-share"></div>' : ''}
-
-      <label class="sp-search"><span class="sr-only">Search settings</span>${icon('search')}<input id="hubSearch" type="search" placeholder="Search settings" value="${esc(hub.q)}" autocomplete="off" enterkeyhint="search"></label>
-      <div id="hubResults">${searchResults()}</div>
 
       ${group('Your Hivora', `
-        ${row({ href: '#/money', icon: 'wallet', tint: 'green', title: 'Money' })}
-        ${row({ href: '#/assistant', icon: 'sparkles', tint: 'violet', title: 'Ask Hivora', value: Account.user ? '' : 'Sign in to chat' })}
-        ${row({ href: '#/memory', icon: 'list', tint: 'violet', title: 'Memory', value: String(Store.state.memories.length) })}
-        ${row({ href: '#/notifications', icon: 'bell', tint: 'red', title: 'Notification centre', badge: info.unread ? String(info.unread) : '' })}
-        ${Account.user ? row({ href: '#/more/displays', icon: 'device', tint: 'blue', title: 'Paired displays', valueId: 'displaysCount', value: ' ' }) : ''}`)}
+        ${row({ href: '#/money', icon: 'wallet', tint: 'green', title: 'Money & accounts', sub: 'Pay, bills, budgets and spending', value: moneySummary() })}
+        ${row({ href: '#/assistant', icon: 'sparkles', tint: 'violet', title: 'Ask Hivora AI', sub: Account.user ? 'Chat with your assistant' : 'Sign in to chat with your assistant' })}
+        ${row({ href: '#/memory', icon: 'list', tint: 'violet', title: 'Memory & facts', sub: 'Things Hivora remembers for you', badge: mems ? String(mems) : '' })}
+        ${row({ href: '#/more/ai', icon: 'sun', tint: 'cyan', title: 'Calendar & weather', sub: wx.loc ? `${wx.loc.name} · forecast and AI settings` : 'Weather location and AI settings', value: valueFor('ai') })}
+        ${Account.user ? row({ href: '#/more/displays', icon: 'device', tint: 'blue', title: 'Paired displays', sub: 'Kitchen screens showing your day', valueId: 'displaysCount', value: ' ' }) : ''}
+        ${info.standalone ? '' : row({ action: 'install-app', icon: 'device', tint: 'blue', title: 'Install Hivora', sub: 'Add it to your Home Screen', chev: false })}`)}
 
-      ${group('Preferences', `${pageRow('appearance', { tint: 'blue' })}${pageRow('display', { tint: 'violet' })}${pageRow('navigation', { tint: 'blue' })}${pageRow('notifications', { tint: 'orange' })}${pageRow('ai', { tint: 'cyan', icon: 'sun' })}`)}
+      ${group('Preferences', `
+        ${pageRow('appearance', { tint: 'blue', title: 'Appearance & theme', sub: 'Themes, colours, background and Home layout' })}
+        ${pageRow('display', { tint: 'violet', title: 'Display & accessibility', sub: 'Display size, text size and compact mode' })}
+        ${pageRow('navigation', { tint: 'blue', title: 'Navigation & orb', sub: 'How you move between pages' })}
+        ${pageRow('notifications', { tint: 'orange', title: 'Notifications & alerts', sub: 'Alerts, reminder times and morning summary' })}`)}
 
-      ${group('App settings', `${pageRow('privacy', { tint: 'grey' })}${pageRow('help', { tint: 'grey' })}
-        ${info.standalone ? '' : row({ action: 'install-app', icon: 'device', tint: 'blue', title: 'Install Hivora', chev: false })}
-        ${row({ action: 'check-updates', icon: 'repeat', tint: 'green', title: 'Check for updates', valueId: 'updateStatus', value: info.updateReady ? 'Update ready, tap' : `Version ${DM.APP.version}`, chev: false })}
-        ${row({ action: 'export-data', icon: 'download', tint: 'green', title: 'Download a backup', chev: false })}`)}
+      ${group('Data & security', `
+        ${pageRow('privacy', { tint: 'grey', sub: 'Analytics, permissions, sync and erasing data' })}
+        ${row({ action: 'export-data', icon: 'download', tint: 'green', title: 'Download a backup', sub: `A copy of your data as a file · Version ${DM.APP.version}`, chev: false })}
+        ${pageRow('help', { tint: 'grey', sub: 'FAQs, contact, updates and what’s new', value: info.updateReady ? 'Update ready' : '' })}
+        ${Account.user ? row({ action: 'change-password', icon: 'lock', tint: 'grey', title: 'Change password', sub: 'We email you a secure link', chev: false }) : ''}
+        ${Account.user && admin.is ? pageRow('admin', { tint: 'violet', title: 'Admin controls', sub: 'Hivora at a glance and preview looks', value: 'Admin' }) : ''}`)}
 
-      ${Account.user ? group('Security', `
-        ${row({ action: 'change-password', icon: 'lock', tint: 'grey', title: 'Change password', chev: false })}
-        ${row({ action: 'sign-out', icon: 'x', tint: 'grey', title: 'Sign out', chev: false })}
+      ${Account.user ? group('Account actions', `
+        ${row({ action: 'sign-out', icon: 'logout', tint: 'grey', title: 'Sign out', chev: false })}
         ${row({ action: 'delete-account', icon: 'trash', title: 'Delete my account', danger: true, chev: false })}`) : ''}
 
-      ${Account.user && admin.is ? group('Owner', pageRow('admin', { tint: 'violet' })) : ''}
-
-      <p class="about"><strong>Hivora</strong><br>${esc(DM.APP.tagline)}<br>Version ${esc(DM.APP.version)} · Part ${esc(DM.APP.stage)}</p></div>`;
+      <p class="about"><strong>Hivora</strong> — ${esc(DM.APP.tagline)}<br>Version ${esc(DM.APP.version)}</p></div>`;
   }
 
   function subpage(p, info) {
@@ -339,12 +376,25 @@ export function initSettingsHub(DM) {
     const info = DM.moreInfo(); const p = page();
     const scroll = window.scrollY;
     host.innerHTML = p ? subpage(p, info) : landing(info);
+    document.documentElement.dataset.sp = p ? 'page' : 'home';   // 0.88.0: the landing has its own sticky header (styles.css)
     if (!p && hub.q) { const i = document.getElementById('hubSearch'); if (i && document.activeElement !== i && hub.focus) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
     if (hub.keep) { window.scrollTo(0, scroll); hub.keep = false; }
     window.dispatchEvent(new CustomEvent('daymate:hub-drawn'));
   }
 
   function redraw() { if (DM.route === 'more') { hub.keep = true; draw(); } }
+  // 0.88.0: the sticky header gets a solid background and covers the status bar only once it's stuck at the top.
+  const stuckCheck = () => { const h = document.getElementById('spTop'); if (!h) return;
+    const safe = parseFloat(getComputedStyle(h).top) || 0;   // the sticky offset = the status bar height
+    h.classList.toggle('is-stuck', DM.route === 'more' && h.getBoundingClientRect().top <= safe + 1 && window.scrollY > 0); };
+  // 0.88.0: the orb slides away while you scroll through Settings (pages too) and comes back at the top and the end.
+  const orbCheck = () => { const r = document.documentElement;
+    const away = DM.route === 'more' && window.scrollY > 40 && window.innerHeight + window.scrollY < r.scrollHeight - 140;
+    if (away) r.dataset.orbAway = ''; else delete r.dataset.orbAway; };
+  window.addEventListener('scroll', orbCheck, { passive: true });
+  window.addEventListener('hashchange', () => setTimeout(orbCheck, 50));
+  window.addEventListener('scroll', stuckCheck, { passive: true });
+  window.addEventListener('daymate:hub-drawn', stuckCheck);
 
   DM.setMoreRenderer((host) => { if (host !== document.getElementById('view-more')) return false; draw(); return true; });
   window.addEventListener('hashchange', () => { if (DM.route === 'more') { hub.q = ''; draw(); window.scrollTo(0, 0); } });

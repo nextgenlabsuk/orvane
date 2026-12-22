@@ -223,10 +223,13 @@ export function initSettingsHub(DM) {
     admin() {
       if (!admin.stats && !admin.loading && !admin.error) setTimeout(() => loadStats(redraw), 0);
       // 0.87.0: try a new look on this device before it goes to everyone (js/preview.js). Admins only.
-      const L = PREVIEWS.ledger, on = previewId() === 'ledger', dark = document.documentElement.dataset.theme !== 'light';
+      // 0.95.0: one switch per look; turning one on turns the others off.
+      const cur = previewId(), dark = document.documentElement.dataset.theme !== 'light';
+      const rows = Object.entries(PREVIEWS).map(([id, L]) => sw({ action: 'admin-preview', icon: 'sliders', title: `${L.name} look`, sub: L.note, on: cur === id, attrs: ` data-id="${id}"` })).join('');
+      const note = cur && PREVIEWS[cur].lightOnly && dark ? `${PREVIEWS[cur].name} is on, but you’re in dark mode: switch to light mode to see it.` : 'Only on this device, and only you can see it. Nobody else’s app changes.';
       return `<h3 class="group-title">Preview looks</h3>
-        <div class="rows">${sw({ action: 'admin-preview', icon: 'sliders', title: `${L.name} look`, sub: L.note, on, attrs: ' data-id="ledger"' })}</div>
-        <p class="fine" id="admPreviewNote">${on && dark ? 'It’s on, but you’re in dark mode: switch to light mode to see it.' : 'Only on this device, and only you can see it. Nobody else’s app changes.'}</p>
+        <div class="rows">${rows}</div>
+        <p class="fine" id="admPreviewNote">${note}</p>
         ${adminHtml(esc, icon)}`;
     },
     ai(info) { return `${content.aiOnly(info)}<h3 class="group-title">Weather &amp; location</h3>${content.weatherOnly()}`; },
@@ -422,7 +425,7 @@ export function initSettingsHub(DM) {
 
   DM.registerActions({
     'admin-refresh': () => loadStats(redraw),
-    'admin-preview': () => { if (!admin.is) return; setPreview(previewId() === 'ledger' ? '' : 'ledger'); hub.keep = true; draw(); const b = document.querySelector('[data-action="admin-preview"]'); if (b) b.focus(); },
+    'admin-preview': (el) => { if (!admin.is) return; const id = (el && el.dataset.id) || 'ledger'; setPreview(previewId() === id ? '' : id); hub.keep = true; draw(); const b = document.querySelector(`[data-action="admin-preview"][data-id="${id}"]`); if (b) b.focus(); },
     /* 0.70.0 Display & Accessibility */
     'ds-text': (el) => { uiSave({ ...uiRead(), text: el.dataset.v }); hub.keep = true; draw(); const b = document.querySelector(`.ds-seg__b--${el.dataset.v}`); if (b) b.focus(); },
     'ds-compact': () => { const c = uiRead(); uiSave({ ...c, compact: !c.compact }); hub.keep = true; draw(); const b = document.querySelector('[data-action="ds-compact"]'); if (b) b.focus(); },

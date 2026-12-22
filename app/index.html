@@ -28,7 +28,7 @@
       var k = JSON.parse(localStorage.getItem('daymate:look') || 'null'); if (k && k.css) { var c = k.css[l ? 'light' : 'dark'] || {}; for (var n in c) r.style.setProperty(n, c[n]); r.dataset.palette = k.p; r.dataset.bg = k.bg; if (c['--navy-900']) document.querySelector('meta[name="theme-color"]').setAttribute('content', c['--navy-900']); } } catch (e) { document.documentElement.dataset.theme = 'dark'; } })();
   </script>
   <script>/* 0.70.0 Display & Accessibility before first paint (per device). Same rules as js/uiscale.js clean() + vars(). */
-    (function () { try { if (localStorage.getItem('hivora:preview') === 'ledger') { document.documentElement.dataset.preview = 'ledger'; } } catch (e) {} })();   // 0.87.0 admin preview look (js/preview.js)
+    (function () { try { var v = localStorage.getItem('hivora:preview'); if (v === 'ledger' || v === 'bold') { document.documentElement.dataset.preview = v; } } catch (e) {} })();   // 0.87.0 / 0.95.0 admin preview looks (js/preview.js PREVIEWS)
     (function () { try { var d = JSON.parse(localStorage.getItem('daymate:display') || 'null'); if (!d || typeof d !== 'object') return;
       var s = Math.round(Number(d.size) / 5) * 5; if (!isFinite(s)) s = 100; s = Math.min(130, Math.max(80, s));
       var t = { s: 0.9, m: 1, l: 1.15, xl: 1.3 }[d.text] ? d.text : 'm', r = document.documentElement, f = { s: 0.9, m: 1, l: 1.15, xl: 1.3 }[t];
@@ -50,7 +50,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="assistant.css">
   <script>/* 0.87.0: the admin preview look's styles load after the app's own, so they win (js/preview.js) */
-    (function () { if (document.documentElement.dataset.preview !== 'ledger') return; var l = document.createElement('link'); l.id = 'previewCss'; l.rel = 'stylesheet'; l.href = 'preview-ledger.css'; l.dataset.id = 'ledger'; document.head.appendChild(l); })();
+    (function () { var v = document.documentElement.dataset.preview; if (v !== 'ledger' && v !== 'bold') return; var l = document.createElement('link'); l.id = 'previewCss'; l.rel = 'stylesheet'; l.href = 'preview-' + v + '.css'; l.dataset.id = v; document.head.appendChild(l); })();
   </script>
 </head>
 <body>

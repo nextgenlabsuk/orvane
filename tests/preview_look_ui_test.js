@@ -36,7 +36,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   await page.evaluate(() => { DAYMATE.Account.user = null; location.hash = '#/home'; }); await page.waitForTimeout(100);
   await signIn(true, 'owner-1'); await page.waitForTimeout(500);
   await page.evaluate(() => { location.hash = '#/more/admin'; }); await page.waitForTimeout(500);
-  const sw = '[data-action="admin-preview"]';
+  const sw = '[data-action="admin-preview"][data-id="ledger"]'; const swBold = '[data-action="admin-preview"][data-id="bold"]';
   ok('admin: Preview looks switch shown, off', (await page.getAttribute(sw, 'aria-checked')) === 'false');
   ok('admin: off by default, nothing loaded', !(await state()).attr && !(await state()).link);
   await page.click(sw); await page.waitForTimeout(400);
@@ -73,6 +73,33 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   await openCats();
   ok('money: dark mode keeps the full doughnut (preview is light-only)', await page.evaluate(() => { const d = document.querySelector('.mn-donut'); return !!d && !d.classList.contains('mn-donut--half'); }));
   await page.evaluate(() => { localStorage.setItem('daymate:theme', 'light'); document.documentElement.dataset.theme = 'light'; });
+
+  // ---------- 0.95.0 Bold look: one look at a time, light and dark ----------
+  await signIn(true, 'owner-3'); await page.waitForTimeout(500);
+  await page.evaluate(() => { location.hash = '#/more/admin'; }); await page.waitForTimeout(500);
+  ok('admin: both looks listed', !!(await page.$(swBold)) && !!(await page.$(sw)));
+  await page.click(swBold); await page.waitForTimeout(400);
+  s = await state();
+  ok('bold: switching it on replaces Ledger (one look at a time)', s.attr === 'bold' && s.saved === 'bold' && (await page.getAttribute('#previewCss', 'href')) === 'preview-bold.css', JSON.stringify(s));
+  ok('bold: Ledger switch now off', (await page.getAttribute(sw, 'aria-checked')) === 'false' && (await page.getAttribute(swBold, 'aria-checked')) === 'true');
+  await openCats();
+  ok('bold: full doughnut (the half gauge is Ledger only)', await page.evaluate(() => { const d = document.querySelector('.mn-donut'); return !!d && !d.classList.contains('mn-donut--half'); }));
+  await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForTimeout(100); await page.evaluate(() => { location.hash = '#/money'; }); await page.waitForTimeout(500);
+  await page.click('[data-action="mn-tab"][data-tab="overview"]').catch(() => {}); await page.waitForTimeout(400);
+  const hero = await page.evaluate(() => { const h = document.querySelector('.mn-hero'); if (!h) return null; const d = h.querySelector('.mn-hero__day'); const kept = [...h.querySelectorAll('.mn-hero__big, .mn-hero__how, .mn-have, [data-action]')]; return { bg: getComputedStyle(h).backgroundColor, dayHidden: !d || getComputedStyle(d).display === 'none', kept: kept.length, keptVisible: kept.every((e) => getComputedStyle(e).display !== 'none') }; });
+  ok('bold: Money hero is the green tile', hero && hero.bg === 'rgb(17, 163, 106)', JSON.stringify(hero));
+  ok('bold: long explanation folded away; the number, details and every button still shown', hero && hero.dayHidden && hero.kept > 0 && hero.keptVisible, JSON.stringify(hero));
+  await page.evaluate(() => { location.hash = '#/planner'; }); await page.waitForTimeout(600);
+  ok('bold: Planner import button still there, moved to the end', await page.evaluate(() => { const i = document.querySelector('[data-wid="import"]'); const h = document.querySelector('[data-wid="head"]'); return !!i && !!i.querySelector('[data-action="ics-import"]') && getComputedStyle(i).order === '99' && i.getBoundingClientRect().top > h.getBoundingClientRect().top; }));
+  await page.evaluate(() => { localStorage.setItem('daymate:theme', 'dark'); document.documentElement.dataset.theme = 'dark'; });
+  await page.waitForTimeout(200);
+  ok('bold: dark mode has its own page colour', (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(14, 14, 17)');
+  await page.evaluate(() => { localStorage.setItem('daymate:theme', 'light'); document.documentElement.dataset.theme = 'light'; });
+  await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForTimeout(100);
+  await page.reload(); await page.waitForFunction(() => window.DAYMATE);
+  ok('bold: survives a reload, styles after styles.css', await page.evaluate(() => { const ls = [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => l.getAttribute('href')); return document.documentElement.dataset.preview === 'bold' && ls.indexOf('preview-bold.css') > ls.indexOf('styles.css'); }));
+  await page.evaluate(async () => { const { setPreview } = await import('./js/preview.js'); setPreview('ledger'); });
+  await seedMoney();   // the reload dropped the test's fake Premium
 
   // ---------- switching off ----------
   await signIn(true, 'owner-2'); await page.waitForTimeout(500);

@@ -83,7 +83,7 @@ const rows = (page) => page.$$eval('.td-row', (a) => a.map((x) => ({ key: x.data
   { const legacy = { order: ['tasks', 'overview', 'weather', 'quick', 'ask', 'schedule', 'upcoming', 'shopping', 'summary', 'household', 'wellbeing', 'routines', 'notes'], hidden: ['upcoming', 'household', 'routines', 'notes'], sizes: {} };
     const { ctx, page } = await boot(browser, { layout: legacy });
     const vis = await page.$$eval('#homeWidgets > .hw-item', (n) => n.filter((e) => !e.hidden && e.offsetParent).map((e) => e.dataset.wid));
-    ok('existing user’s saved layout: Today added at the top, the rest unchanged', vis.join() === 'today,tasks,overview,weather,quick,ask,schedule,shopping,summary,wellbeing', vis.join());
+    ok('existing user’s saved layout: Today added at the top, the rest unchanged (0.86.0: Daily overview hidden once)', vis.join() === 'today,tasks,weather,quick,ask,schedule,shopping,summary,wellbeing', vis.join());
     await page.evaluate(() => { location.hash = '#/more/appearance'; }); await page.clock.runFor(300);
     const t = await page.$('[data-action="hw-toggle"][data-id="today"]');
     ok('Settings lists Today and can hide it', !!t); if (t) { await t.evaluate((el) => el.click()); await page.clock.runFor(200); }

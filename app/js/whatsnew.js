@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.86.0', title: 'A calmer, cleaner look', lines: ['Flat cards with fine edges, simple icons and no glows or patterns, across the whole app and every theme.', 'Home hides the Daily overview, as the Today card already says the same. Add it back from Edit Home.', 'Fixed: the daily card text was hard to read in light mode.'] },
   { v: '0.85.0', title: 'A calmer Home', lines: ['The row of round shortcut icons at the top of Home is gone. Your Today card now leads the page.'] },
   { v: '0.84.0', title: 'Round icons on Home', lines: ['The shortcuts at the top of Home are round icons in a tight honeycomb again, like an Apple Watch.', 'Fixed: in the Hairline Bento theme they showed as stretched blank shapes.'] },
   { v: '0.83.0', title: 'Glance icons made visible', lines: ['Home circles now use colourful visible icons and small count badges.'] },

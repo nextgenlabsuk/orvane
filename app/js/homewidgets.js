@@ -67,7 +67,7 @@ export function initHomeWidgets(DM) {
   };
   const persist = (l) => {
     const p = { ...readP(DM) };
-    if (isDefaultLayout(l)) delete p.layout; else { p.layout = { order: l.order, hidden: l.hidden, sizes: l.sizes }; if (l.tall && l.tall.length) p.layout.tall = l.tall; }
+    if (isDefaultLayout(l)) delete p.layout; else { p.layout = { order: l.order, hidden: l.hidden, sizes: l.sizes }; if (l.tall && l.tall.length) p.layout.tall = l.tall; if (l.calm) p.layout.calm = 1; }   // 0.86.0: keep the calm marker
     Store.setSettings({ personalisation: p });
     WIDGETS.filter((w) => w.legacy).forEach((w) => { const v = !isHidden(l, w.id); if (getPref(w.legacy) !== v) setPref(w.legacy, v); });
   };

@@ -43,6 +43,7 @@ const setSize = async (p, id, s) => { await p.evaluate((id) => document.querySel
   await new Promise((r) => server.listen(0, r)); const base = `http://localhost:${server.address().port}/`;
   const browser = await chromium.launch();
   const { ctx, page, errors } = await boot(browser, base, { theme: 'light' });
+  await page.evaluate(() => DAYMATE.Store.setSettings({ personalisation: { ...(DAYMATE.Store.state.settings.personalisation || {}), layout: { order: ['today', 'overview', 'weather', 'quick', 'ask', 'schedule', 'tasks', 'upcoming', 'shopping', 'summary', 'household', 'wellbeing', 'routines', 'notes'], hidden: ['household', 'wellbeing', 'routines', 'notes'], sizes: {}, calm: 1 } } }));   // 0.86.0: start from the classic layout (Daily overview showing)
   await page.evaluate(() => { const S = DAYMATE.Store; const d = DAYMATE.helpers.todayStr();
     ['Post the parcel', 'Clean the oven', 'Ring school'].forEach((t) => S.add('tasks', { title: t, priority: 'low', category: 'personal', repeat: '', date: d, time: '', completed: false, completedOn: '', completedAt: '' }));
     S.add('reminders', { kind: 'event', title: "Sam's Nativity (Rec/Yr1) - BOOKED", date: d, time: '23:50', note: '', location: 'Hunslet Carr Primary School', done: false, category: 'family', repeat: '', important: false }); });
@@ -50,7 +51,7 @@ const setSize = async (p, id, s) => { await p.evaluate((id) => document.querySel
   const H = (id) => page.evaluate((id) => document.querySelector(`#homeWidgets [data-wid="${id}"]`).getBoundingClientRect().height, id);
 
   // the resize menu offers Medium and Large on a phone, for every widget
-  await page.evaluate(() => DAYMATE.Store.setSettings({ personalisation: {} })); await wait(page, 300);
+  await page.evaluate(() => DAYMATE.Store.setSettings({ personalisation: { ...(DAYMATE.Store.state.settings.personalisation || {}), layout: { order: ['today', 'overview', 'weather', 'quick', 'ask', 'schedule', 'tasks', 'upcoming', 'shopping', 'summary', 'household', 'wellbeing', 'routines', 'notes'], hidden: ['household', 'wellbeing', 'routines', 'notes'], sizes: {}, calm: 1 } } })); await wait(page, 300);
   const ovL = await H('overview');
   await page.focus('[data-action="hw-edit"]'); await page.click('[data-action="hw-edit"]'); await wait(page, 400);
   await setSize(page, 'overview', 'm');
@@ -64,7 +65,7 @@ const setSize = async (p, id, s) => { await p.evaluate((id) => document.querySel
 
   // every widget accepts Medium
   const all = ['today', 'overview', 'weather', 'quick', 'ask', 'schedule', 'tasks', 'upcoming', 'shopping', 'summary', 'household', 'wellbeing', 'routines', 'notes'];
-  await page.evaluate((all) => DAYMATE.Store.setSettings({ personalisation: { layout: { order: all, hidden: [], sizes: Object.fromEntries(all.map((k) => [k, 'm'])) } } }), all); await wait(page, 600);
+  await page.evaluate((all) => DAYMATE.Store.setSettings({ personalisation: { layout: { order: all, hidden: [], sizes: Object.fromEntries(all.map((k) => [k, 'm'])), calm: 1 } } }), all); await wait(page, 600);
   const sizes = await page.$$eval('#homeWidgets > .hw-item:not([hidden])', (n) => n.map((e) => e.dataset.size));
   ok('every widget can be Medium', sizes.length === all.length && sizes.every((s) => s === 'm'), sizes.join());
   ok('all Medium: no overlaps, no sideways scroll', (await overlaps(page)) === 0 && await noHScroll(page));

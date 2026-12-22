@@ -2282,7 +2282,7 @@ button, .btn, .row, .qa, .nav__item { -webkit-tap-highlight-color: transparent; 
 .ics__check{display:flex;gap:calc(10 * var(--spx));align-items:center;margin:calc(10 * var(--spx)) 0;font-size:calc(15.2 * var(--fpx))}
 .ics__note{margin:calc(6 * var(--spx)) 0}
 
-/* A green dot marks what is shared with a partner */
+/* A green dot marks what is shared with a partner; the partner's own items show their initial (0.90.0) */
 .shared-dot{display:inline-block;width:calc(8 * var(--px));height:calc(8 * var(--px));margin-left:calc(7 * var(--spx));border-radius:50%;background:#36d399;box-shadow:0 0 0 2px rgba(54,211,153,.22),0 0 8px rgba(54,211,153,.55);vertical-align:middle;flex:none}
 .shared-dot--theirs{background:#5fd1e6;box-shadow:0 0 0 2px rgba(95,209,230,.22),0 0 8px rgba(95,209,230,.5)}
 
@@ -3692,3 +3692,98 @@ body { --card-b: var(--card-a); --shadow-card: none; --shadow-soft: none; --glas
   :root[data-route="more"] #view-more { padding-bottom: calc(76 * var(--spx)); }
 }
 .sp-home .row__badge { color: var(--text-soft); background: rgba(var(--ov), 0.08); font-weight: 650; }
+
+/* 0.90.0 Upcoming: smaller rows so a whole week fits on one screen; who added a shared item */
+#upcomingList .uplist { gap: calc(5 * var(--spx)); }
+#upcomingList .up { gap: calc(10 * var(--spx)); padding: calc(6 * var(--spx)) calc(4 * var(--spx)) calc(6 * var(--spx)) calc(8 * var(--spx)); border-radius: 14px; }
+#upcomingList .up__chip { position: relative; width: calc(30 * var(--px)); height: calc(30 * var(--px)); border-radius: 10px; }
+#upcomingList .up__chip .icon { width: calc(16 * var(--px)); height: calc(16 * var(--px)); }
+#upcomingList .up__title { font-size: calc(14.5 * var(--fpx)); }
+#upcomingList .up__meta { margin-top: 0; font-size: calc(12 * var(--fpx)); }
+#upcomingList .tick { width: calc(30 * var(--px)); height: calc(30 * var(--px)); }
+#upcomingList .icon-btn { width: calc(32 * var(--px)); height: calc(32 * var(--px)); }
+#upcomingList .upgroup + .upgroup { margin-top: calc(10 * var(--spx)); }
+.up-none { margin: 0; padding: calc(6 * var(--spx)) calc(2 * var(--spx)); font-size: calc(13.5 * var(--fpx)); color: var(--muted); }
+.up__who { position: absolute; right: calc(-5 * var(--px)); bottom: calc(-5 * var(--px)); width: calc(17 * var(--px)); height: calc(17 * var(--px));
+  border-radius: 50%; display: grid; place-items: center; font-size: calc(10 * var(--fpx)); font-weight: 800; line-height: 1;
+  color: #04232b; background: #5fd1e6; box-shadow: 0 0 0 2px var(--card-a, #0b1220); }
+.up__by { color: var(--accent-text, #5fd1e6); font-weight: 600; }
+.shared-dot--theirs { width: calc(17 * var(--px)); height: calc(17 * var(--px)); display: inline-grid; place-items: center; vertical-align: calc(1 * var(--px));
+  font-size: calc(10 * var(--fpx)); font-weight: 800; line-height: 1; color: #04232b; font-style: normal; text-decoration: none; }
+.shared-dot--theirs::after { content: attr(data-i); }
+
+/* ==========================================================================
+   0.91.0 Header: folded-H emblem + wordmark, Light / Dark pill, Search, bell, avatar.
+   Plain px on purpose (like the 32px header controls above): one row that never wraps or clips at 375–430px,
+   whatever the Display size setting. Phones under 390px wide, or with the Menu button on, drop the pill's words
+   (icons stay, VoiceOver still reads "Light" / "Dark").
+   ========================================================================== */
+.topbar__row { gap: 6px; min-width: 0; flex-wrap: nowrap; }
+.topbar__left { min-width: 0; flex: 0 1 auto; gap: 8px; }
+.brand--mark { gap: 6px; min-width: 0; flex: 0 1 auto; text-decoration: none; }
+.brand__mark { width: 28px; height: 28px; flex: none; display: block; filter: drop-shadow(0 2px 6px rgba(54, 92, 245, 0.28)); }
+.brand__word { font: 600 16px/1 "Hivora Display", var(--font); letter-spacing: -0.01em; color: #F5F7FF; white-space: nowrap; overflow: hidden; text-overflow: clip; min-width: 0; }
+:root[data-theme="light"] .brand__word { color: #101B50; }
+.topbar__actions { gap: 6px; flex: none; }
+
+.tpill { position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; align-items: center; flex: none;
+  width: 132px; height: 36px; padding: 3px; border-radius: 9999px; box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
+:root[data-theme="light"] .tpill { background: rgba(16, 27, 80, 0.07); box-shadow: inset 0 1px 2px rgba(16, 27, 80, 0.12), inset 0 0 0 1px rgba(16, 27, 80, 0.06); }
+.tpill__thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 9999px;
+  background: linear-gradient(180deg, #3a4568, #2a3352); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transform: translateX(0); transition: transform 0.42s cubic-bezier(0.34, 1.56, 0.64, 1); }
+:root[data-theme="light"] .tpill__thumb { background: #fff; box-shadow: 0 1px 3px rgba(16, 27, 80, 0.18), 0 2px 8px rgba(16, 27, 80, 0.10); }
+.tpill[data-on="dark"] .tpill__thumb { transform: translateX(100%); }
+.tpill__opt { position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 30px; min-width: 0;
+  padding: 0 4px; border: 0; background: none; border-radius: 9999px; cursor: pointer; font: 600 13px/1 var(--font); letter-spacing: 0;
+  color: rgba(245, 247, 255, 0.62); transition: color 0.25s ease; -webkit-tap-highlight-color: transparent; }
+.tpill__opt[aria-checked="true"] { color: #F5F7FF; }
+:root[data-theme="light"] .tpill__opt { color: rgba(16, 27, 80, 0.6); }
+:root[data-theme="light"] .tpill__opt[aria-checked="true"] { color: #101B50; }
+.tpill__opt .icon { width: 15px; height: 15px; flex: none; stroke-width: 2.2; }
+.tpill__opt[aria-checked="true"] .icon { color: #FFC95C; }
+:root[data-theme="light"] .tpill__opt[aria-checked="true"] .icon { color: #E09A12; }
+.tpill__opt:focus-visible { outline: 2px solid #365CF5; outline-offset: 1px; }
+.tpill__opt:active .icon { transform: scale(0.88); }
+@media (prefers-reduced-motion: reduce) { .tpill__thumb, .tpill__opt { transition: none; } }
+
+.topbar__actions > .bell, .topbar__actions > .avatar { width: 36px; height: 36px; min-width: 36px; border: 1px solid var(--line-strong, var(--line)); }
+.topbar__actions > .bell .icon { width: 18px; height: 18px; }
+.topbar__actions > .avatar .icon { width: 17px; height: 17px; }
+:root[data-theme="light"] .topbar__actions > .bell, :root[data-theme="light"] .topbar__actions > .avatar { border-color: rgba(16, 27, 80, 0.16); }
+.topbar__actions .bell__badge { top: -5px; right: -6px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font: 700 11px/1 var(--font);
+  background: #E11D48; color: #fff; border: 2px solid var(--navy-900, #0b0b0d); }
+:root[data-theme="light"] .topbar__actions .bell__badge { border-color: #F7F7F8; }
+
+@media (max-width: 389.98px) {
+  .tpill { width: 76px; }
+  .tpill__lbl { display: none; }
+}
+@media (max-width: 429.98px) {
+  body.nav-menu .tpill { width: 76px; }
+  body.nav-menu .tpill__lbl { display: none; }
+  body.nav-menu .navmenu-btn { width: 36px; height: 36px; }
+}
+
+/* Search sheet */
+.sr-field { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 0 12px; border-radius: 14px; background: var(--field-bg); border: 1px solid var(--line); }
+.sr-field .icon { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.sr-field .input { flex: 1; min-width: 0; border: 0; background: none; padding: 12px 0; font-size: 16px; box-shadow: none; }
+.sr-field .input:focus { outline: none; }
+.sr-field:focus-within { border-color: var(--accent-text, #365CF5); }
+.sr-hint { margin: 4px 2px 12px; color: var(--muted); font-size: calc(14 * var(--fpx)); line-height: 1.45; }
+.sr-group + .sr-group { margin-top: 14px; }
+.sr-group .group-title { display: flex; justify-content: space-between; }
+.sr-more { font-weight: 500; color: var(--faint); }
+.sr-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.sr-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border-radius: 14px; text-align: left; color: var(--text); text-decoration: none;
+  background: linear-gradient(160deg, var(--card-a), var(--card-b)); border: 1px solid var(--line); cursor: pointer; }
+.sr-ic { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 10px; color: var(--accent-text); background: rgba(var(--blue-rgb), 0.14); }
+.sr-ic .icon { width: 17px; height: 17px; }
+.sr-txt { min-width: 0; display: grid; gap: 2px; }
+.sr-txt strong { font-weight: 600; font-size: calc(15 * var(--fpx)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-txt small { font-size: calc(12.5 * var(--fpx)); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Very narrow phones (under 360px), or under 390px with the Menu button too: the emblem stays, the word steps aside */
+@media (max-width: 359.98px) { .brand__word { display: none; } }
+@media (max-width: 389.98px) { body.nav-menu .brand__word { display: none; } }

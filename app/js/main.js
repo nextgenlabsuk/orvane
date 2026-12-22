@@ -35,6 +35,7 @@ import { initOrb } from './orb.js';
 import { initNavMenu } from './navmenu.js';
 import { initWellbeing } from './wellbeing.js';
 import { initFeedbackFoot } from './feedbackfoot.js';
+import { initSearch } from './search.js';
 
 const ready = () => (window.DAYMATE ? Promise.resolve(window.DAYMATE)
   : new Promise((resolve) => window.addEventListener('daymate:ready', () => resolve(window.DAYMATE), { once: true })));
@@ -56,6 +57,7 @@ ready().then((DM) => {
   try { initNotifications(DM); } catch (err) { console.error('[Hivora] Notifications failed to start:', err); }
   try { initConsent(DM); } catch (err) { console.error('[Hivora] Privacy choices failed to start:', err); }
   try { initAvatar(DM); } catch (err) { console.error('[Hivora] Profile photo failed to start:', err); }
+  try { initSearch(DM); } catch (err) { console.error('[Hivora] Search failed to start:', err); }   // 0.91.0
   try { initSettingsHub(DM); } catch (err) { console.error('[Hivora] Settings hub failed to start:', err); }
   try { initWellbeing(DM); } catch (err) { console.error('[Hivora] Wellbeing failed to start:', err); }
   try { initFeedbackFoot(DM); } catch (err) { console.error('[Hivora] Feedback strip failed to start:', err); }

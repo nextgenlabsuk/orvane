@@ -6,7 +6,7 @@
    IMPORTANT: bump VERSION every time you deploy changed files. That creates
    a fresh cache and tells installed copies of the app that an update exists.
    ========================================================================== */
-const VERSION = 'v0.89.0';
+const VERSION = 'v0.91.0';
 const CACHE = `daymate-app-${VERSION}`;
 
 const APP_SHELL = [
@@ -47,6 +47,7 @@ const APP_SHELL = [
   './js/prefs.js',
   './js/weather.js',
   './js/settings.js',
+  './js/search.js',
   './js/uiscale.js',
   './js/admin.js',
   './js/preview.js',
@@ -100,6 +101,8 @@ const APP_SHELL = [
   './assets/fonts/Poppins-Medium.ttf',
   './assets/brand/hivora-logo-dark.svg',
   './assets/brand/hivora-logo-light.svg',
+  './assets/brand/hivora-mark-96.png',
+  './assets/brand/hivora-mark-192.png',
   './icons/icon.svg',
   './icons/favicon.svg',
   './icons/icon-192.png',

@@ -183,11 +183,18 @@
       <!-- ============ HEADER ============ -->
       <header class="topbar">
         <div class="topbar__row">
-          <a class="brand" href="#/home" aria-label="Hivora home">
-            <span class="logo"><img class="on-dark" src="assets/brand/hivora-logo-dark.svg" alt="Hivora" width="123" height="30"><img class="on-light" src="assets/brand/hivora-logo-light.svg" alt="" width="123" height="30"></span>
+          <a class="brand brand--mark" href="#/home" aria-label="Hivora home">
+            <img class="brand__mark" src="assets/brand/hivora-mark-96.png" srcset="assets/brand/hivora-mark-96.png 1x, assets/brand/hivora-mark-192.png 2x" alt="" width="28" height="28">
+            <span class="brand__word" aria-hidden="true">Hivora</span>
           </a>
           <span class="topbar__actions">
-          <button type="button" class="bell" id="themeToggle" aria-label="Switch to day mode"><svg class="icon" aria-hidden="true"><use href="#i-sun" id="themeToggleUse"/></svg></button>
+          <!-- 0.91.0 Light / Dark pill (js/theme.js). The thumb slides under whichever is on. -->
+          <div class="tpill" id="themeToggle" role="radiogroup" aria-label="Light or dark mode">
+            <span class="tpill__thumb" aria-hidden="true"></span>
+            <button type="button" class="tpill__opt" role="radio" data-theme-pick="light" aria-checked="false" aria-label="Light"><svg class="icon" aria-hidden="true"><use href="#i-sun"/></svg><span class="tpill__lbl" aria-hidden="true">Light</span></button>
+            <button type="button" class="tpill__opt" role="radio" data-theme-pick="dark" aria-checked="false" aria-label="Dark"><svg class="icon" aria-hidden="true"><use href="#i-moon"/></svg><span class="tpill__lbl" aria-hidden="true">Dark</span></button>
+          </div>
+          <button type="button" class="bell hbtn" id="searchBtn" data-action="open-search" aria-label="Search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
           <a class="bell" id="bellBtn" href="#/notifications" aria-label="Notifications">
             <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg>
             <span class="bell__badge" id="bellBadge" hidden>0</span>
@@ -355,6 +362,23 @@
       <div class="sheet__body">
         <ul class="qa-grid" id="qaGrid"></ul>
       </div>
+    </section>
+  </div>
+
+  <!-- 0.91.0 Search everything (js/search.js) -->
+  <div class="modal" id="m-search" hidden>
+    <div class="modal__scrim" data-action="close-modal"></div>
+    <section class="sheet sheet--search" role="dialog" aria-modal="true" aria-labelledby="srTitle">
+      <div class="sheet__head">
+        <span class="sheet__grab" aria-hidden="true"></span>
+        <div class="sheet__titlebar">
+          <h2 id="srTitle">Search</h2>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+        <label class="sr-field"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input class="input" id="srInput" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="Tasks, bills, shopping, notes, settings…" aria-label="Search Hivora" aria-controls="srResults"></label>
+      </div>
+      <div class="sheet__body"><div id="srResults" role="status" aria-live="polite"></div></div>
     </section>
   </div>
 

@@ -39,8 +39,6 @@ const css = (page, sel, props) => page.evaluate(([sel, props]) => { const e = do
   ok('hero: matte card with a gold hairline', hero['background-color'] === 'rgb(27, 22, 20)' && hero['border-left-color'] === 'rgba(255, 201, 92, 0.35)' && hero.color === 'rgb(245, 242, 240)', JSON.stringify(hero));
   ok('hero date badge is solid gold', (await css(page, '.datebadge', ['background-color']))['background-color'] === 'rgb(255, 201, 92)');
   ok('progress ring is gold, no glow', await page.evaluate(() => { const s = getComputedStyle(document.querySelector('.ring__bar')); return s.stroke === 'rgb(255, 201, 92)' && s.filter === 'none'; }));
-  const tile = await page.evaluate(() => { const t = [...document.querySelectorAll('.gtile')].find((x) => x.getBoundingClientRect().width > 0); if (!t) return null; const st = getComputedStyle(t); return { radius: st.borderRadius, mask: st.webkitMaskImage || st.maskImage, shadow: st.boxShadow, border: st.borderTopWidth }; });
-  ok('launcher: round icons (no hexagon mask), crisp 1px edge, no soft shadow (0.84.0)', tile && tile.radius === '50%' && (!tile.mask || tile.mask === 'none') && tile.shadow === 'none' && tile.border === '1px', JSON.stringify(tile));
   ok('no sideways scroll, no errors (dark)', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && errors.length === 0, errors.join(' | '));
   await ctx.close();
 

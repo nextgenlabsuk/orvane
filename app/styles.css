@@ -3532,3 +3532,40 @@ h1, h2, h3, .headline h1, .section__head h2 { letter-spacing: -0.02em; }
 .glance__li:nth-child(7) .gtile { background: linear-gradient(145deg,#F472B6,#BE185D); }
 .glance__li:nth-child(8) .gtile { background: linear-gradient(145deg,#4ADE80,#15803D); }
 .glance__li .gtile--warn { background: linear-gradient(145deg,#FB7185,#BE123C); }
+
+
+/* 0.83.0 — Visible launcher artwork and count badges. */
+.gtile__ico {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: transparent;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  font-size: 27px;
+  line-height: 1;
+  color: #fff;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.16));
+}
+.gtile__badge {
+  position: absolute;
+  z-index: 3;
+  top: -4px;
+  right: -4px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  background: #F43F5E;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.22);
+}

@@ -3506,7 +3506,7 @@ h1, h2, h3, .headline h1, .section__head h2 { letter-spacing: -0.02em; }
   box-shadow: 0 1px 3px rgba(0,0,0,0.2);
 }
 .gtile--accent .gtile__status { background: #F43F5E; }
-.gtile--warn .gtile__status { background: #FFC95C; }
+.gtile--warn .gtile__status { background: #F43F5E; }
 .gtile:focus-visible { outline: 3px solid #10B981; outline-offset: 3px; }
 @media (min-width: 900px) {
   .glance { margin: 12px 0 16px; }

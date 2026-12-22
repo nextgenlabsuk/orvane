@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.89.0', title: 'One alert at a time', lines: ['Fixed: a reminder set just a few minutes ahead no longer sends every alert at once (24 h, 1 h, 15 min…). You get the latest one.', 'Reminders made further ahead still alert at each time you picked.'] },
   { v: '0.88.0', title: 'A tidier Settings', lines: ['Settings is grouped into clear sections, with a short line under each option saying what it does.', 'Your profile and partner sharing sit together, the search stays at the top, and the menu button moves out of the way while you scroll.'] },
   { v: '0.87.0', title: 'Behind the scenes', lines: ['A way for us to try new looks on our own phones before they reach you. Nothing changes in your app.'] },
   { v: '0.86.0', title: 'A calmer, cleaner look', lines: ['Flat cards with fine edges, simple icons and no glows or patterns, across the whole app and every theme.', 'Home hides the Daily overview, as the Today card already says the same. Add it back from Edit Home.', 'Fixed: the daily card text was hard to read in light mode.'] },

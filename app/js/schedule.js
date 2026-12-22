@@ -1,7 +1,8 @@
 /* ==========================================================================
    Hivora — in-app notification rules (pure, testable)
 
-   This mirrors the SQL function due_notification_candidates() so that the
+   This mirrors the SQL function due_notification_candidates() (migration 035: only the latest alert
+   time that has passed) so that the
    in-app notification centre and the server's push notifications agree and
    share the same dedupe keys (the same alert is never created twice).
    It only fills the in-app centre while Hivora is open. Phone (push)
@@ -47,14 +48,18 @@ export function computeNotifications({ now, tasks, reminders, prefs, premium, ex
     const dueMs = due.getTime();
     const hhmm = `${pad(due.getHours())}:${pad(due.getMinutes())}`;
 
-    for (const lead of leads) {
-      const notifyMs = dueMs - lead * 60000;
-      if (notifyMs > nowMs) continue;                          // not yet
-      if (nowMs > dueMs + MISSED_AFTER_MIN * 60000) continue;  // too old: "missed" handles it
-      const key = `${sourceType}:${item.id}:L${lead}:${dl}`;
-      if (have.has(key)) continue;
-      have.add(key);
-      out.push({ type: notifType, title: itemTitle, body: leadBody(lead, note), sourceType, sourceId: item.id, dedupeKey: key });
+    // Only the most recent alert time that has passed (smallest lead), like the server since migration 035: an item
+    // added or moved late gets one alert, not "Due in 24 h", "1 h", "15 min" and "5 min" all at once (Luke, 22 Dec).
+    if (nowMs <= dueMs + MISSED_AFTER_MIN * 60000) {           // later than this, "missed" handles it
+      const passed = leads.filter((lead) => dueMs - lead * 60000 <= nowMs);
+      if (passed.length) {
+        const lead = Math.min(...passed);
+        const key = `${sourceType}:${item.id}:L${lead}:${dl}`;
+        if (!have.has(key)) {
+          have.add(key);
+          out.push({ type: notifType, title: itemTitle, body: leadBody(lead, note), sourceType, sourceId: item.id, dedupeKey: key });
+        }
+      }
     }
 
     // Missed: reminders, appointments and bills only (overdue tasks already show as "Overdue" on Home).

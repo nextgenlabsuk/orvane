@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.96.0', title: 'Log spending for free', lines: ['Anyone can now log a shop, fuel or a takeaway, and Money takes it off what you have. Find it under Spending this month.', 'Text is easier to read across every theme, in light and dark mode.'] },
   { v: '0.95.0', title: 'Behind the scenes', lines: ['We’re trying out a bolder, more colourful look on our own phones first. Nothing changes in your app yet.'] },
   { v: '0.94.0', title: 'Set up your way', lines: ['New people get a quick setup: look, Home layout, navigation, reminders, privacy and partner.', 'Run it again any time from Settings › Help & About › Run setup again.'] },
   { v: '0.93.0', title: 'New Hivora icon', lines: ['The new hexagon emblem is now the app icon, tab icon and logo everywhere.', 'iPhone: remove Hivora from your Home Screen and add it again from Safari to see the new icon.'] },

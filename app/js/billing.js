@@ -75,7 +75,7 @@ export function manageUrl(store) {
 
 const BENEFITS = [
   { key: 'partner', icon: 'heart', title: 'One plan covers you both', text: 'Connect with your partner and they get Premium too, at no extra cost.', live: true },
-  { key: 'budgeting', icon: 'chart', title: 'Budget', text: 'A monthly limit per category, and spending you log in two taps, so you see what is really left.', live: true },
+  { key: 'budgeting', icon: 'chart', title: 'Budget', text: 'A monthly limit per category, a chart of where your money goes, and every past month of spending.', live: true },
   { key: 'plan-my-week', icon: 'calendar-check', title: 'Plan my week', text: 'Hivora AI looks over your week, spots clashes and suggests where tasks could go.', live: true },
   { key: 'ad-free', icon: 'shield', title: 'No adverts, anywhere', text: 'Premium removes every advert from Hivora.', live: true },
   { key: 'ai-messages', icon: 'sparkles', title: 'A more generous AI assistant', text: '15 messages a day instead of 3, and it can see 30 days of your plans instead of 7.', live: true },

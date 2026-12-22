@@ -15,9 +15,10 @@ const spend = (id, cat, pence, date, o = {}) => ({ id, kind: 'spend', title: id,
 /** Every screen's figures for the month `today` is in. */
 function all(items, rem, { today = T, pd = 1, premium = true } = {}) {
   const a = M.inheritAmounts(rem, M.amountMap(items)), ym = M.periodKeyFor(today, pd);
-  const o = M.monthOverview(items, rem, a, ym, premium, pd, today), b = M.budgetSummary(items, rem, a, ym, pd, today);
-  return { a, ym, o, b, sp: premium ? M.spareAfterBudget(o, b) : null, st: M.safeToSpend(items, rem, a, today, pd, premium), ms: M.monthSummary(rem, a, today, pd, ym),
-    tl: M.moneyTimeline(items, rem, a, ym, pd, today, premium), d: M.displayFigures(items, rem, a, today, pd, premium), h: M.moneyHeadline(items, rem, a, today, pd, premium),
+  // 0.96.0 (spec change, decision 2): logging spending is free, so every screen counts it; `premium` only adds budgets.
+  const o = M.monthOverview(items, rem, a, ym, true, pd, today), b = M.budgetSummary(items, rem, a, ym, pd, today);
+  return { a, ym, o, b, sp: premium ? M.spareAfterBudget(o, b) : null, st: M.safeToSpend(items, rem, a, today, pd, true), ms: M.monthSummary(rem, a, today, pd, ym),
+    tl: M.moneyTimeline(items, rem, a, ym, pd, today, true), d: M.displayFigures(items, rem, a, today, pd, premium), h: M.moneyHeadline(items, rem, a, today, pd, premium),
     tx: M.monthTransactions(b), br: M.spendBreakdown(b) };
 }
 const row = (b, cat) => b.rows.find((r) => r.cat === cat);
@@ -296,6 +297,18 @@ ok('G: refunds aren’t supported yet: a negative amount is refused, never count
   ok('bank: it reads back from the database as a balance', fr && fr.kind === 'balance' && fr.pence === rec.pence, J(fr));
   ok('bank: a pay confirmation keeps its time to the minute', inc2.got[T].t === '2026-12-15T10:00:00.000Z', J(inc2.got));
 }
+/* ---------- 0.96.0 decision 2: logging spending is free, and it counts for free plans too ---------- */
+{
+  const rem = [bill('rent', 'Rent', '2026-12-20')];
+  const items = [pay('wage', 150000, '2026-12-01'), amt('rent', 70000), spend('s1', 'food', 4500, '2026-12-05'), spend('s2', 'transport', 3000, '2026-12-08'), bud('food', 30000)];
+  const free = all(items, rem, { today: '2026-12-10', premium: false }), pro = all(items, rem, { today: '2026-12-10', premium: true });
+  ok('free: You have now takes off logged spending', free.h.kind === 'have' && free.h.pence === 150000 - 7500, J(free.h));
+  ok('free: same You have now as Premium (spending isn\u2019t a Premium thing any more)', free.h.pence === pro.h.pence && free.st.safe === pro.st.safe);
+  ok('free: By payday = have − rent still to pay', free.h.projected === 150000 - 7500 - 70000, J(free.h));
+  ok('free: no budget plan (spare stays Premium)', free.h.spare === null && pro.h.spare !== null);
+  ok('free: kitchen display counts the spending, no spare', free.d.spending === 7500 && free.d.left === 150000 - 7500 && !('spare' in free.d), J(free.d));
+  ok('free: Overview Left = pay − bills − spending', free.o.left === 150000 - 70000 - 7500 && free.o.spending === 7500, J(free.o));
+}
 /* ---------- reconciliation: every screen agrees, on 120 generated households ---------- */
 {
   let seed = 7; const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
@@ -317,7 +330,7 @@ ok('G: refunds aren’t supported yet: a negative amount is refused, never count
       'Transactions out + still due = Categories spent + due': x.tx.total + x.tx.dueTotal === x.b.totalSpent + x.b.totalDue,
       'Money in = received + still to come': x.o.incomeIn + x.o.incomeToCome === x.o.incomeTotal,
       'Timeline end = Left after bills': x.tl.end === x.o.leftAfterBills,
-      'Timeline after spending = Left': x.tl.endAfterSpending === (premium ? x.o.left : x.o.leftAfterBills),
+      'Timeline after spending = Left': x.tl.endAfterSpending === x.o.left,   // 0.96.0: free plans count spending too
       // 0.69.0: the display shows what has actually happened (in − bills paid − spending = what you have)
       'kitchen display = what you have now': x.st.bank ? x.d.left === x.st.have && x.d.in === x.st.bank.payIn && x.d.left - (x.d.in - x.d.bills - x.d.spending) === x.st.bank.pence : x.st.hasPay ? x.d.in === x.st.moneyIn && x.d.bills === x.st.billsPaid && x.d.left === x.st.have && x.d.in - x.d.bills - x.d.spending === x.d.left && x.d.projected === x.st.projected : x.d.in === x.o.incomeIn,
       'have = pay in − bills paid − spending (or balance + changes since); projected = safe + expected': (x.st.bank ? x.st.have === x.st.bank.pence + x.st.bank.payIn - x.st.bank.billsOut - x.st.bank.spent : x.st.have === x.st.moneyIn - x.st.billsPaid - x.st.spending) && x.st.projected === x.st.safe + x.st.expected && x.st.safe === x.st.have - x.st.billsDue,

@@ -6,7 +6,7 @@
    ========================================================================== */
 :root[data-preview="ledger"][data-theme="light"] body {
   --page-bg: #F6F3EC; --card-a: #FFFDF8; --card-b: #FFFDF8;
-  --text: #1E1D1A; --muted: #77736A; --text-soft: #57534B;
+  --text: #1E1D1A; --muted: #5F5B53; --faint: #5F5B53; --text-soft: #57534B;
   --line: rgba(30, 29, 26, 0.08); --line-strong: rgba(30, 29, 26, 0.14);
   --accent-text: #2944C7; --grad-accent: #2944C7; --on-accent: #FFFFFF;
   --shadow-card: none; --shadow-soft: none; --glass-hi: transparent;

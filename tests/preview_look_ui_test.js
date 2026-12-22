@@ -87,7 +87,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   await page.evaluate(() => { location.hash = '#/home'; }); await page.waitForTimeout(100); await page.evaluate(() => { location.hash = '#/money'; }); await page.waitForTimeout(500);
   await page.click('[data-action="mn-tab"][data-tab="overview"]').catch(() => {}); await page.waitForTimeout(400);
   const hero = await page.evaluate(() => { const h = document.querySelector('.mn-hero'); if (!h) return null; const d = h.querySelector('.mn-hero__day'); const kept = [...h.querySelectorAll('.mn-hero__big, .mn-hero__how, .mn-have, [data-action]')]; return { bg: getComputedStyle(h).backgroundColor, dayHidden: !d || getComputedStyle(d).display === 'none', kept: kept.length, keptVisible: kept.every((e) => getComputedStyle(e).display !== 'none') }; });
-  ok('bold: Money hero is the green tile', hero && hero.bg === 'rgb(17, 163, 106)', JSON.stringify(hero));
+  ok('bold: Money hero is the green tile', hero && hero.bg === 'rgb(14, 124, 83)', JSON.stringify(hero));   // 0.96.0: deeper green so white text passes AA
   ok('bold: long explanation folded away; the number, details and every button still shown', hero && hero.dayHidden && hero.kept > 0 && hero.keptVisible, JSON.stringify(hero));
   await page.evaluate(() => { location.hash = '#/planner'; }); await page.waitForTimeout(600);
   ok('bold: Planner import button still there, moved to the end', await page.evaluate(() => { const i = document.querySelector('[data-wid="import"]'); const h = document.querySelector('[data-wid="head"]'); return !!i && !!i.querySelector('[data-action="ics-import"]') && getComputedStyle(i).order === '99' && i.getBoundingClientRect().top > h.getBoundingClientRect().top; }));

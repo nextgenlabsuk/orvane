@@ -1916,26 +1916,6 @@ body.is-editing-home .main { padding-bottom: calc(210 * var(--spx)); }
 .inst__ic { flex: none; display: grid; place-items: center; width: calc(44 * var(--px)); height: calc(44 * var(--px)); border-radius: 14px; background: rgba(var(--blue-rgb), 0.16); }
 .inst__ic .icon { width: calc(24 * var(--px)); height: calc(24 * var(--px)); color: var(--blue-400); }
 
-/* ---------- Home: "At a glance" tiles. Phone = one swipeable row; desktop = two rows ---------- */
-.glance { margin: calc(10 * var(--spx)) 0 calc(4 * var(--spx)); }
-.glance__grid { display: flex; gap: calc(10 * var(--spx)); overflow-x: auto; scroll-snap-type: x proximity; padding: calc(2 * var(--spx)) calc(2 * var(--spx)) calc(8 * var(--spx)); margin: 0 calc(-2 * var(--spx)); list-style: none; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.glance__grid::-webkit-scrollbar { display: none; }
-.glance__li { flex: 0 0 auto; scroll-snap-align: start; }
-.gtile { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "ico val" "lbl lbl" "sub sub"; align-items: center; column-gap: calc(10 * var(--spx)); row-gap: calc(2 * var(--spx)); width: calc(150 * var(--px)); min-height: calc(104 * var(--px)); padding: calc(12 * var(--spx)) calc(14 * var(--spx)); border-radius: var(--r-lg, 20px); text-align: left; color: var(--text); background: var(--card-bg, rgba(var(--ov), 0.06)); border: 1px solid var(--line); box-shadow: var(--card-shadow, none); cursor: pointer; font: inherit; }
-.gtile:hover { border-color: var(--line-strong); }
-.gtile:focus-visible { outline: 2px solid var(--blue-400); outline-offset: 2px; }
-.gtile__ico { grid-area: ico; display: inline-grid; place-items: center; width: calc(34 * var(--px)); height: calc(34 * var(--px)); border-radius: 11px; background: rgba(var(--ov), 0.08); color: var(--accent-text); }
-.gtile__val { grid-area: val; font-size: calc(24 * var(--fpx)); font-weight: 800; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gtile__lbl { grid-area: lbl; font-size: calc(12.5 * var(--fpx)); font-weight: 700; color: var(--text-soft, var(--text)); margin-top: calc(6 * var(--spx)); }
-.gtile__sub { grid-area: sub; font-size: calc(12 * var(--fpx)); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gtile--warn .gtile__val { color: var(--high); }
-@media (min-width: 900px) {
-  .glance { margin: calc(6 * var(--spx)) 0 calc(6 * var(--spx)); }
-  .glance__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(14 * var(--spx)); overflow: visible; padding: 0; margin: 0; }
-  .gtile { width: 100%; }
-}
-
-
 /* 16. HIVORA VIVID DARK --------------------------------------------------
    0.37.0: the near-black "calm dark" pass is gone. Dark mode now keeps each theme's own colour, the Today card uses the theme's
    vivid --ov gradient, and gold stays as a small progress highlight. Everything here is built on tokens, so every theme follows it. */
@@ -1994,7 +1974,6 @@ button, .btn, .row, .qa, .nav__item { -webkit-tap-highlight-color: transparent; 
 .qa { border-radius: 20px; }
 
 /* First-run Home: calm — only the welcome + getting-started card, no empty widgets */
-#view-home.is-first-run .glance,
 #view-home.is-first-run .hw-tools,
 #view-home.is-first-run .overview,
 #view-home.is-first-run .quick,
@@ -2686,23 +2665,6 @@ button, .btn, .row, .qa, .nav__item { -webkit-tap-highlight-color: transparent; 
 .td-row__ic { width: calc(32 * var(--px)); height: calc(36 * var(--px)); border-radius: 0; -webkit-mask: var(--hex-mask) center / 100% 100% no-repeat; mask: var(--hex-mask) center / 100% 100% no-repeat; }
 .pal__dot { width: calc(15 * var(--px)); height: calc(17 * var(--px)); border-radius: 0; -webkit-mask: var(--hex-mask) center / 100% 100% no-repeat; mask: var(--hex-mask) center / 100% 100% no-repeat; }
 
-/* 0.63.0 Hex widgets (Luke chose option B, 10 Dec): on Home, each widget's card gets pointed hexagon ends (all its text space kept),
-   and the one-number glance tiles become real hexagons that sit together like a honeycomb. Every theme. */
-/* 0.64.1: Luke didn't like the pointed ends on the big widgets, so Home widget cards keep their rounded shape;
-   the hexagons live in the glance tiles, icons, date badge and progress ring instead. */
-.glance__grid { gap: calc(4 * var(--spx)); padding-bottom: calc(4 * var(--spx)); }
-.gtile {
-  width: calc(128 * var(--px)); height: calc(146 * var(--px)); min-height: 0; padding: calc(20 * var(--spx)) calc(14 * var(--spx)); border: 0; border-radius: 0; box-shadow: none;
-  grid-template-columns: 1fr; grid-template-areas: "ico" "val" "lbl" "sub"; justify-items: center; align-content: center; text-align: center; row-gap: calc(1 * var(--spx));
-  background: linear-gradient(160deg, var(--card-a), var(--card-b));
-}
-.gtile__ico { width: calc(28 * var(--px)); height: calc(32 * var(--px)); border-radius: 0; }
-.gtile__val { font-size: calc(20 * var(--fpx)); max-width: 100%; }
-.gtile__lbl { font-size: calc(11.5 * var(--fpx)); margin-top: calc(2 * var(--spx)); line-height: 1.2; max-width: calc(96 * var(--px)); }
-.gtile__sub { font-size: calc(11 * var(--fpx)); max-width: calc(92 * var(--px)); }
-.glance__li:has(.gtile:focus-visible) { filter: drop-shadow(0 0 1.5px var(--blue-400)) drop-shadow(0 0 1.5px var(--blue-400)); }
-:root[data-theme="light"] .gtile { background: rgba(255, 255, 255, 0.78); }
-
 /* ==========================================================================
    0.65.0 — Medium = compact. Every widget can be Medium or Large. On a phone both are full width:
    Large shows everything, Medium is the same widget, shorter. (Lists cap at 3 with "+ N more"; homewidgets.js.)
@@ -3056,7 +3018,6 @@ html[data-ui-lt340] .qa-grid { grid-template-columns: 1fr; }
 /* Home grid: tight, even gaps */
 :root[data-palette="bento"] #homeWidgets { gap: calc(12 * var(--spx)); }
 
-
 /* Hero ("A fresh, clear day"): matte card, gold hairline, solid gold date and ring */
 :root[data-palette="bento"] .overview { background: var(--card-a); border: 1px solid rgba(255, 201, 92, 0.35); box-shadow: none; color: var(--text); }
 :root[data-palette="bento"] .overview::before, :root[data-palette="bento"] .overview::after, :root[data-palette="bento"] .td-card::after { display: none; }
@@ -3137,7 +3098,6 @@ html[data-ui-lt340] .qa-grid { grid-template-columns: 1fr; }
 .slpick__slot { flex: 1; }
 .slpick__day.is-on, .slpick__slot.is-on { background: var(--grad-accent); color: var(--on-accent); border-color: transparent; }
 .slpick__note { margin: 0; font-size: calc(13 * var(--fpx)); color: var(--gold-text); font-weight: 600; }
-
 
 /* HIVORA 2026 CRISP MINIMALIST RESKIN
    Styling-only overrides. Existing DOM, routes, controls and behaviours remain intact. */
@@ -3272,6 +3232,7 @@ h1, h2, h3, .headline h1, .section__head h2 { letter-spacing: -0.02em; }
 .rows .row + .row { margin-top: 0; }
 .saved__empty { border-style: dashed; }
 
+/* css-units: fixed-px start — 32px header controls, kept plain px with the 0.91.0 header (same reason) */
 /* 32px header controls, retaining the original buttons and targets. */
 .topbar__actions { gap: 8px; }
 .topbar__actions > .bell,
@@ -3288,6 +3249,7 @@ h1, h2, h3, .headline h1, .section__head h2 { letter-spacing: -0.02em; }
 .topbar__actions > .avatar { font-size: 12px; }
 .topbar__actions > .avatar .icon { width: 16px; height: 16px; }
 .wordmark { letter-spacing: -0.02em; }
+/* css-units: fixed-px end */
 
 /* Floating black-glass dock. Existing tab links and the separate Quick Add
    button retain their IDs, hrefs, data-actions and event handling. */
@@ -3309,8 +3271,8 @@ h1, h2, h3, .headline h1, .section__head h2 { letter-spacing: -0.02em; }
 .nav__item[aria-current="page"] .icon { color: #FFC95C; transform: none; }
 .nav__item .icon { color: inherit; }
 .qa-fab {
-  width: 54px;
-  height: 54px;
+  width: calc(54 * var(--px));
+  height: calc(54 * var(--px));
   color: #101B50;
   background: #FFC95C;
   border: 1px solid rgba(255,255,255,0.22);
@@ -3319,7 +3281,7 @@ h1, h2, h3, .headline h1, .section__head h2 { letter-spacing: -0.02em; }
   backdrop-filter: none;
 }
 .qa-fab__glow { display: none; }
-.qa-fab .icon { width: 25px; height: 25px; }
+.qa-fab .icon { width: calc(25 * var(--px)); height: calc(25 * var(--px)); }
 .qa-fab:focus-visible { outline: 3px solid #10B981; outline-offset: 3px; }
 
 /* Focus and state colours remain distinct in both appearance modes. */
@@ -3329,245 +3291,6 @@ h1, h2, h3, .headline h1, .section__head h2 { letter-spacing: -0.02em; }
 @media (prefers-reduced-transparency: reduce) {
   .nav { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
-
-
-/* 0.81.0 — Apple Watch-inspired glance circles.
-   Replace the honeycomb/count tiles with a compact icon matrix; the full
-   accessible descriptions remain on each control for VoiceOver. */
-.glance { margin: calc(8 * var(--spx)) 0 calc(10 * var(--spx)); }
-.glance__grid {
-  display: grid;
-  grid-template-columns: repeat(4, 44px);
-  justify-content: start;
-  align-items: center;
-  gap: 12px;
-  overflow: visible;
-  scroll-snap-type: none;
-  padding: 4px 2px 8px;
-  margin: 0;
-}
-.glance__li { width: 44px; height: 44px; margin: 0 !important; }
-.gtile {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
-  padding: 0;
-  border-radius: 50%;
-  grid-template-columns: 1fr;
-  grid-template-areas: "ico";
-  background: var(--card-a);
-  border: 1px solid var(--line-strong);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.07), inset 0 1px 0 rgba(255,255,255,0.08);
-  text-align: center;
-  text-decoration: none;
-  overflow: visible;
-  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
-}
-.gtile:hover { transform: translateY(-1px); border-color: var(--accent-text); }
-.gtile:active { transform: scale(0.94); }
-.gtile__ico {
-  grid-area: ico;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted);
-}
-.gtile__ico .icon { width: 19px; height: 19px; stroke-width: 1.9; }
-.gtile--accent .gtile__ico { color: var(--gold-text); }
-.gtile--warn .gtile__ico { color: #F43F5E; }
-.gtile--signal { border-color: rgba(255,201,92,0.42); }
-.gtile--signal .gtile__ico { color: var(--accent-text); }
-.gtile--warn.gtile--signal { border-color: rgba(244,63,94,0.5); }
-.gtile--warn.gtile--signal .gtile__ico { color: #F43F5E; }
-.gtile__val, .gtile__lbl, .gtile__sub { display: none !important; }
-.gtile__status {
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #10B981;
-  border: 2px solid var(--card-a);
-  box-shadow: 0 0 0 1px rgba(16,185,129,0.22);
-}
-.gtile--accent .gtile__status { background: #FFC95C; box-shadow: 0 0 0 1px rgba(255,201,92,0.24); }
-.gtile--warn .gtile__status { background: #F43F5E; box-shadow: 0 0 0 1px rgba(244,63,94,0.22); }
-.gtile:focus-visible { outline: 2px solid #10B981; outline-offset: 3px; }
-@media (min-width: 900px) {
-  .glance { margin: calc(8 * var(--spx)) 0 calc(10 * var(--spx)); }
-  .glance__grid { display: grid; grid-template-columns: repeat(8, 44px); gap: 14px; overflow: visible; }
-  .gtile { width: 44px; min-height: 44px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .gtile { transition: none; }
-}
-
-
-/* 0.82.0 — Apple Watch-style app launcher.
-   Vivid circular app icons in a compact, staggered honeycomb cluster. */
-.glance { width: 100%; margin: 12px 0 16px; }
-.glance__grid {
-  display: grid;
-  width: 174px;
-  grid-template-columns: repeat(6, 29px);
-  grid-template-rows: repeat(3, 56px);
-  gap: 8px 0;
-  justify-content: start;
-  align-items: center;
-  overflow: visible;
-  padding: 4px 0 8px;
-  margin: 0 auto;
-  list-style: none;
-}
-.glance__li { width: 58px; height: 56px; margin: 0 !important; }
-.glance__li:nth-child(1) { grid-column: 1 / span 2; grid-row: 1; }
-.glance__li:nth-child(2) { grid-column: 3 / span 2; grid-row: 1; }
-.glance__li:nth-child(3) { grid-column: 5 / span 2; grid-row: 1; }
-.glance__li:nth-child(4) { grid-column: 2 / span 2; grid-row: 2; }
-.glance__li:nth-child(5) { grid-column: 4 / span 2; grid-row: 2; }
-.glance__li:nth-child(6) { grid-column: 1 / span 2; grid-row: 3; }
-.glance__li:nth-child(7) { grid-column: 3 / span 2; grid-row: 3; }
-.glance__li:nth-child(8) { grid-column: 5 / span 2; grid-row: 3; }
-.gtile {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 52px;
-  min-width: 52px;
-  height: 52px;
-  min-height: 52px;
-  padding: 0;
-  border: 1px solid rgba(255,255,255,0.28);
-  border-radius: 50%;
-  background: linear-gradient(145deg, #4F8CFF, #1746C8);
-  box-shadow: 0 3px 8px rgba(0,0,0,0.18), inset 0 1px 2px rgba(255,255,255,0.42), inset 0 -3px 5px rgba(0,0,0,0.12);
-  text-align: center;
-  text-decoration: none;
-  overflow: visible;
-  transition: transform 160ms ease, filter 160ms ease;
-}
-.gtile::before {
-  content: "";
-  position: absolute;
-  inset: 1px 2px auto;
-  height: 43%;
-  border-radius: 50% 50% 42% 42%;
-  background: linear-gradient(rgba(255,255,255,0.2), rgba(255,255,255,0));
-  pointer-events: none;
-}
-.gtile:hover { transform: scale(1.06); filter: brightness(1.08); }
-.gtile:active { transform: scale(0.94); }
-.gtile__ico {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 0;
-  background: transparent;
-  color: #fff !important;
-}
-.gtile__ico .icon { width: 25px; height: 25px; stroke-width: 2; }
-.gtile__val, .gtile__lbl, .gtile__sub { display: none !important; }
-.gtile--signal { border-color: rgba(255,255,255,0.68); }
-.gtile--signal .gtile__ico { color: #fff !important; }
-.gtile--warn { background: linear-gradient(145deg, #FF647D, #C81742); }
-.gtile--accent { background: linear-gradient(145deg, #FFC95C, #E28B16); }
-.gtile--accent .gtile__ico { color: #172554 !important; }
-.gtile__status {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  right: 0;
-  width: 11px;
-  height: 11px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #10B981;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-}
-.gtile--accent .gtile__status { background: #F43F5E; }
-.gtile--warn .gtile__status { background: #F43F5E; }
-.gtile:focus-visible { outline: 3px solid #10B981; outline-offset: 3px; }
-@media (min-width: 900px) {
-  .glance { margin: 12px 0 16px; }
-  .glance__grid { width: 348px; grid-template-columns: repeat(12, 29px); grid-template-rows: repeat(3, 56px); margin-left: 0; }
-  .glance__li { width: 58px; height: 56px; }
-  .glance__li:nth-child(1) { grid-column: 1 / span 2; grid-row: 1; }
-  .glance__li:nth-child(2) { grid-column: 3 / span 2; grid-row: 1; }
-  .glance__li:nth-child(3) { grid-column: 5 / span 2; grid-row: 1; }
-  .glance__li:nth-child(4) { grid-column: 2 / span 2; grid-row: 2; }
-  .glance__li:nth-child(5) { grid-column: 4 / span 2; grid-row: 2; }
-  .glance__li:nth-child(6) { grid-column: 1 / span 2; grid-row: 3; }
-  .glance__li:nth-child(7) { grid-column: 3 / span 2; grid-row: 3; }
-  .glance__li:nth-child(8) { grid-column: 5 / span 2; grid-row: 3; }
-}
-@media (prefers-reduced-motion: reduce) { .gtile { transition: none; } }
-
-.glance__li:nth-child(1) .gtile { background: linear-gradient(145deg,#34D399,#047857); }
-.glance__li:nth-child(2) .gtile { background: linear-gradient(145deg,#60A5FA,#1D4ED8); }
-.glance__li:nth-child(3) .gtile { background: linear-gradient(145deg,#FB7185,#BE123C); }
-.glance__li:nth-child(4) .gtile { background: linear-gradient(145deg,#FBBF24,#D97706); }
-.glance__li:nth-child(5) .gtile { background: linear-gradient(145deg,#A78BFA,#6D28D9); }
-.glance__li:nth-child(6) .gtile { background: linear-gradient(145deg,#22D3EE,#0E7490); }
-.glance__li:nth-child(7) .gtile { background: linear-gradient(145deg,#F472B6,#BE185D); }
-.glance__li:nth-child(8) .gtile { background: linear-gradient(145deg,#4ADE80,#15803D); }
-.glance__li .gtile--warn { background: linear-gradient(145deg,#FB7185,#BE123C); }
-
-
-/* 0.83.0 — Visible launcher artwork and count badges. */
-.gtile__ico {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  background: transparent;
-  font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
-  font-size: 27px;
-  line-height: 1;
-  color: #fff;
-  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.16));
-}
-.gtile__badge {
-  position: absolute;
-  z-index: 3;
-  top: -4px;
-  right: -4px;
-  min-width: 19px;
-  height: 19px;
-  padding: 0 4px;
-  display: grid;
-  place-items: center;
-  border: 2px solid #fff;
-  border-radius: 999px;
-  background: #F43F5E;
-  color: #fff;
-  font-size: 10px;
-  line-height: 1;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.22);
-}
-
-/* 0.84.0 — Home launcher: round icons in a honeycomb, like the Apple Watch home screen (every theme).
-   The 0.64.0 hexagon mask and offset no longer clip the tiles. Bento keeps the colours with a crisp hairline and no soft shadow. */
-.gtile, .gtile__ico { -webkit-mask: none; mask: none; }
-:root[data-palette="bento"] .gtile { box-shadow: none; border: 1px solid rgba(var(--ov), 0.16); }
-:root[data-palette="bento"] .gtile::before { display: none; }
-/* rows tuck into each other's gaps (honeycomb step ≈ 0.87 × the across step), like the Watch */
-.glance__grid { grid-template-rows: repeat(3, calc(48 * var(--px))); row-gap: 0; }
-.glance__li { height: calc(48 * var(--px)); display: grid; place-items: center; overflow: visible; }
 
 /* ==========================================================================
    0.86.0 — Calm look (Luke, 22 Dec: "simpler, more professional", option B, whole app, every theme).
@@ -3712,6 +3435,7 @@ body { --card-b: var(--card-a); --shadow-card: none; --shadow-soft: none; --glas
   font-size: calc(10 * var(--fpx)); font-weight: 800; line-height: 1; color: #04232b; font-style: normal; text-decoration: none; }
 .shared-dot--theirs::after { content: attr(data-i); }
 
+/* css-units: fixed-px start — the 0.91.0 one-row header stays plain px so it never wraps or clips at 375–430px, whatever the Display size */
 /* ==========================================================================
    0.91.0 Header: folded-H emblem + wordmark, Light / Dark pill, Search, bell, avatar.
    Plain px on purpose (like the 32px header controls above): one row that never wraps or clips at 375–430px,
@@ -3799,6 +3523,7 @@ body { --card-b: var(--card-a); --shadow-card: none; --shadow-soft: none; --glas
   }
   :root[data-theme="light"] .orb__item[aria-current="page"] { color: #101B50; }
 }
+/* css-units: fixed-px end */
 
 /* ==========================================================================
    0.94.0 First-run setup (js/setup.js). Full screen, above everything. Follows light/dark live as the person picks.
@@ -3874,3 +3599,50 @@ html.su-open, html.su-open body { overflow: hidden; }
 .su-btn[disabled] { opacity: 0.45; }
 @media (prefers-reduced-motion: reduce) { .su-opt, .su-dots i, .su-switch, .su-switch::after, .su-radio { transition: none; } }
 .su-back--none { border-color: transparent; }
+
+/* ==========================================================================
+   0.96.0 — Spending this month (free): Money › Overview card where free users see and fix this money month's
+   logged spending. Older months, the chart and budgets stay in Expenses (Premium).
+   ========================================================================== */
+.mn-fsp { margin-top: calc(12 * var(--spx)); padding: calc(16 * var(--spx)) calc(18 * var(--spx)); }
+.mn-fsp__head { display: flex; align-items: baseline; justify-content: space-between; gap: calc(10 * var(--spx)); margin-bottom: calc(6 * var(--spx)); }
+.mn-fsp__head h3 { margin: 0; font-size: calc(16 * var(--fpx)); }
+.mn-fsp__head strong { font-size: calc(16 * var(--fpx)); font-variant-numeric: tabular-nums; }
+.mn-fsp .mn-txs { margin-bottom: calc(8 * var(--spx)); }
+.mn-fsp .mn-actions { margin-top: calc(8 * var(--spx)); }
+.mn-fsp__pro { margin: calc(10 * var(--spx)) 0 0; }
+.linkbtn { display: inline; padding: 0; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+
+/* ==========================================================================
+   0.96.0 — Contrast fixes (axe colour-contrast check on Home, Money, Planner, Household and Settings,
+   all 23 themes, light and dark). Every pair below now passes WCAG AA (4.5:1, or 3:1 for the big Money number).
+   ========================================================================== */
+/* Light mode: the bright red, amber and green that read well on dark backgrounds were too pale on white. */
+:root[data-theme="light"] .meta--high,
+:root[data-theme="light"] .pl-stat--od, :root[data-theme="light"] .pl-stat--od b,
+:root[data-theme="light"] .mn-tl__row.is-overdue .mn-tl__meta,
+:root[data-theme="light"] .sp-home .row--danger strong { color: #BE123C; }
+:root[data-theme="light"] .sp-home .row--danger .row__icon { color: #BE123C; }
+:root[data-theme="light"] .meta--medium,
+:root[data-theme="light"] .meta--overdue,
+:root[data-theme="light"] .upgroup__label.is-overdue { color: #8A5F00; }
+:root[data-theme="light"] .mn-hero--pos .mn-hero__big,
+:root[data-theme="light"] .mn-have__tile--exp b { color: #047857; }
+:root[data-theme="light"] .mn-pdrow em { color: var(--accent-text); }
+/* Done tasks stay quieter than open ones, but readable (was 2.8:1): the strike-through and tick show it's done,
+   so the row no longer fades (a faded row drags its text and labels under 4.5:1). */
+.task.is-done { opacity: 1; }
+.task.is-done .task__title { color: var(--muted); }
+/* Default theme, light: grey labels on the pale tab tracks and stat boxes were 4.34:1. */
+:root[data-theme="light"]:not([data-palette]) body,
+:root[data-theme="light"][data-palette="default"] body { --muted: #5B6779; }
+/* Dark mode: "2 overdue" on its red tint. */
+:root:not([data-theme="light"]) .pl-stat--od, :root:not([data-theme="light"]) .pl-stat--od b { color: #FB7185; }
+/* Hairline Bento: gold text a touch deeper in light mode, and selected pills keep dark text on gold in both modes. */
+:root[data-theme="light"][data-palette="bento"] body { --accent-text: #7A5400; }
+:root[data-palette="bento"] .pl-cats .chip.is-on,
+:root[data-theme="light"][data-palette="bento"] .pl-mode.is-on,
+:root[data-theme="light"][data-palette="bento"] .filter__btn[aria-pressed="true"],
+:root[data-theme="light"][data-palette="bento"] .filter__btn[aria-selected="true"],
+:root[data-theme="light"][data-palette="bento"] .filter__btn.is-on { color: #120F0E; }
+:root[data-palette="bento"]:not([data-theme="light"]) .task.is-done .task__title { color: #A8A09B; }

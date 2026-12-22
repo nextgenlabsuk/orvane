@@ -71,12 +71,12 @@ export function initShopping(DM) {
     </li>`;
   }
 
-  /* 0.75.0: after the shop, "What did you pay?" logs one total for the ticked items as spending (Premium for now). The
+  /* 0.75.0: after the shop, "What did you pay?" logs one total for the ticked items as spending (free from 0.96.0). The
      same trolley shows what was logged, so it isn't added twice by mistake (tap again to add another). */
   function paidBtn(items) {
     const t = trolley(items); if (!t.count) return '';
     const done = getPref('shopPaid'), same = done && done.key === t.key;
-    const pro = DM.Entitlements && DM.Entitlements.has('budgeting');
+    const pro = true;   // 0.96.0: logging spending is free
     return `<li class="shop__paid"><button type="button" class="btn btn--sm${same ? '' : ' btn--primary'}" data-action="mn-spend-shop">${icon(same ? 'check' : 'card')}${same ? `Paid ${esc(formatGBP(done.pence))} · add another` : 'Paid? Add what it cost'}${pro ? '' : ' <span class="mn-pro" aria-label="Premium">★</span>'}</button>
       <small>${same ? 'Saved in Money as Food & drink.' : 'Type the total from your receipt. It goes in Money as spending.'}</small></li>`;
   }

@@ -2691,14 +2691,12 @@ button, .btn, .row, .qa, .nav__item { -webkit-tap-highlight-color: transparent; 
 /* 0.64.1: Luke didn't like the pointed ends on the big widgets, so Home widget cards keep their rounded shape;
    the hexagons live in the glance tiles, icons, date badge and progress ring instead. */
 .glance__grid { gap: calc(4 * var(--spx)); padding-bottom: calc(4 * var(--spx)); }
-.glance__li:nth-child(even) { margin-top: calc(30 * var(--spx)); }       /* offset like a honeycomb */
 .gtile {
   width: calc(128 * var(--px)); height: calc(146 * var(--px)); min-height: 0; padding: calc(20 * var(--spx)) calc(14 * var(--spx)); border: 0; border-radius: 0; box-shadow: none;
   grid-template-columns: 1fr; grid-template-areas: "ico" "val" "lbl" "sub"; justify-items: center; align-content: center; text-align: center; row-gap: calc(1 * var(--spx));
   background: linear-gradient(160deg, var(--card-a), var(--card-b));
-  -webkit-mask: var(--hex-mask) center / 100% 100% no-repeat; mask: var(--hex-mask) center / 100% 100% no-repeat;
 }
-.gtile__ico { width: calc(28 * var(--px)); height: calc(32 * var(--px)); border-radius: 0; -webkit-mask: var(--hex-mask) center / 100% 100% no-repeat; mask: var(--hex-mask) center / 100% 100% no-repeat; }
+.gtile__ico { width: calc(28 * var(--px)); height: calc(32 * var(--px)); border-radius: 0; }
 .gtile__val { font-size: calc(20 * var(--fpx)); max-width: 100%; }
 .gtile__lbl { font-size: calc(11.5 * var(--fpx)); margin-top: calc(2 * var(--spx)); line-height: 1.2; max-width: calc(96 * var(--px)); }
 .gtile__sub { font-size: calc(11 * var(--fpx)); max-width: calc(92 * var(--px)); }
@@ -3058,11 +3056,6 @@ html[data-ui-lt340] .qa-grid { grid-template-columns: 1fr; }
 /* Home grid: tight, even gaps */
 :root[data-palette="bento"] #homeWidgets { gap: calc(12 * var(--spx)); }
 
-/* Glance hexagons: opaque fill with a 1px hairline (the rim is the wrapper's hex, the tile sits 1px inside it) */
-:root[data-palette="bento"] .glance__li { -webkit-mask: var(--hex-mask) center / 100% 100% no-repeat; mask: var(--hex-mask) center / 100% 100% no-repeat; background: rgba(var(--ov), 0.12); filter: none; }
-:root[data-palette="bento"] .gtile { background: var(--card-a); margin: calc(1 * var(--px)); width: calc(126 * var(--px)); height: calc(144 * var(--px)); }
-:root[data-palette="bento"] .glance__li:has(.gtile:focus-visible) { background: var(--bento-gold); filter: none; }
-:root[data-palette="bento"] .gtile:focus-visible { outline: none; }
 
 /* Hero ("A fresh, clear day"): matte card, gold hairline, solid gold date and ring */
 :root[data-palette="bento"] .overview { background: var(--card-a); border: 1px solid rgba(255, 201, 92, 0.35); box-shadow: none; color: var(--text); }
@@ -3090,9 +3083,6 @@ html[data-ui-lt340] .qa-grid { grid-template-columns: 1fr; }
 }
 :root[data-palette="bento"][data-theme="light"] .overview { border-color: rgba(201, 145, 30, 0.45); }
 :root[data-palette="bento"] .stat { background: var(--bento-nest); border-color: var(--line); }
-/* glance wrapper hugs its tile, so the hairline hex lines up with it */
-:root[data-palette="bento"] .glance__li { align-self: flex-start; height: max-content; line-height: 0; }
-:root[data-palette="bento"] .gtile { line-height: normal; }
 /* primary and gold buttons keep their solid gold, even when small */
 :root[data-palette="bento"] .btn--primary, :root[data-palette="bento"] .btn--gold { background: var(--grad-accent); color: var(--on-accent); border: 1px solid transparent; }
 :root[data-palette="bento"] .chip-btn { border-radius: 10px; background: var(--bento-nest); border: 1px solid var(--line); box-shadow: none; }
@@ -3569,3 +3559,12 @@ h1, h2, h3, .headline h1, .section__head h2 { letter-spacing: -0.02em; }
   font-variant-numeric: tabular-nums;
   box-shadow: 0 1px 4px rgba(0,0,0,0.22);
 }
+
+/* 0.84.0 — Home launcher: round icons in a honeycomb, like the Apple Watch home screen (every theme).
+   The 0.64.0 hexagon mask and offset no longer clip the tiles. Bento keeps the colours with a crisp hairline and no soft shadow. */
+.gtile, .gtile__ico { -webkit-mask: none; mask: none; }
+:root[data-palette="bento"] .gtile { box-shadow: none; border: 1px solid rgba(var(--ov), 0.16); }
+:root[data-palette="bento"] .gtile::before { display: none; }
+/* rows tuck into each other's gaps (honeycomb step ≈ 0.87 × the across step), like the Watch */
+.glance__grid { grid-template-rows: repeat(3, calc(48 * var(--px))); row-gap: 0; }
+.glance__li { height: calc(48 * var(--px)); display: grid; place-items: center; overflow: visible; }

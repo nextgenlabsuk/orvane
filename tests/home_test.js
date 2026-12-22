@@ -37,7 +37,7 @@ async function boot(browser, vp, theme, seed = true) {
     ok(`${tag}: Home has no horizontal overflow`, m.sw <= m.cw, JSON.stringify(m));
     if (w === 390) {
       const order = await page.$$eval('#homeWidgets > .hw-item', (n) => n.filter((e) => !e.hidden).map((e) => ({ overview: 'overview', weather: 'weather', quick: 'quick', ask: 'ask', schedule: 'schedule', tasks: 'myday' }[e.dataset.wid])).filter(Boolean));
-      ok(`${tag}: Home order is overview, weather, quick actions, ask bar, schedule, my day`, order.join(',') === 'overview,weather,quick,ask,schedule,myday', order.join(','));
+      ok(`${tag}: Home order is weather, quick actions, ask bar, schedule, my day (0.86.0: Daily overview off)`, order.join(',') === 'weather,quick,ask,schedule,myday', order.join(','));
       ok(`${tag}: weather card still shows the forecast`, /7°/.test(await page.textContent('.wxcard')));
       ok(`${tag}: weather card opens the forecast sheet`, await (async () => { await page.click('.wxcard'); await page.waitForTimeout(400); const o = await page.isVisible('#m-weather .sheet'); await page.keyboard.press('Escape'); await page.waitForTimeout(400); if (await page.isVisible('#m-weather .sheet')) await page.evaluate(() => DAYMATE.UI && DAYMATE.UI.closeModal && DAYMATE.UI.closeModal('m-weather')); return o; })());
       // schedule + maps buttons

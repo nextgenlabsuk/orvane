@@ -3568,3 +3568,55 @@ h1, h2, h3, .headline h1, .section__head h2 { letter-spacing: -0.02em; }
 /* rows tuck into each other's gaps (honeycomb step ≈ 0.87 × the across step), like the Watch */
 .glance__grid { grid-template-rows: repeat(3, calc(48 * var(--px))); row-gap: 0; }
 .glance__li { height: calc(48 * var(--px)); display: grid; place-items: center; overflow: visible; }
+
+/* ==========================================================================
+   0.86.0 — Calm look (Luke, 22 Dec: "simpler, more professional", option B, whole app, every theme).
+   Flat cards with a fine border, no glows/patterns/soft shadows, neutral icon squares instead of
+   coloured hexagons, slim quick actions. Tokens are set on <body>, so they win over each theme's
+   inline values on <html> without touching the themes themselves.
+   ========================================================================== */
+body { --card-b: var(--card-a); --shadow-card: none; --shadow-soft: none; --glass-hi: transparent; }
+.bg-glow { display: none; }
+.overview::before, .overview::after, .td-card::before, .td-card::after { display: none; }
+.card { box-shadow: none; }
+:root[data-theme="light"] .card { box-shadow: none; }
+.orb__glow { display: none; }
+
+/* Deep "hero" panels become ordinary cards that use the theme's own text colours (fixes the light-mode daily card) */
+.overview, .hero, .hh-tonight {
+  --text: inherit; --text-soft: inherit; --accent-text: inherit; --muted: inherit; --faint: inherit; --ov: inherit; --line: inherit;
+  --inset: inherit; --gold-text: inherit; --green-text: inherit;
+  color: var(--text); background: var(--card-a); border: 1px solid var(--line); box-shadow: none;
+}
+.hh-tonight small { color: var(--muted); }
+.overview .overview__msg, .overview .stat__label, .overview .eyebrow { color: var(--muted); }
+.overview .ov-bar { box-shadow: none; background: rgba(var(--ov), 0.12); }
+.ring, .ring__bar { filter: none; }
+.ring__track { stroke: rgba(var(--ov), 0.14); }
+
+/* Icons: neutral rounded squares in the text colour (no coloured hexagons) */
+.qa__icon, .td-row__ic, :root:not([data-palette="bento"]) .datebadge {
+  -webkit-mask: none !important; mask: none !important; border-radius: 12px !important;
+  background: rgba(var(--ov), 0.08) !important; box-shadow: none !important; color: var(--text) !important;
+}
+.qa__icon .icon, .td-row__ic .icon { stroke: currentColor !important; color: currentColor; }
+.qa__icon { width: calc(44 * var(--px)); height: calc(44 * var(--px)); }
+:root:not([data-palette="bento"]) .datebadge * { color: inherit !important; }
+
+/* Quick actions: a slim row, no boxes */
+.qa { background: none; border: 0; box-shadow: none; padding: calc(8 * var(--spx)) calc(2 * var(--spx)); }
+#homeWidgets [data-wid="quick"] > .card, #homeWidgets [data-wid="quick"] .quick { background: none; border: 0; box-shadow: none; }
+.qa__label { font-size: calc(12 * var(--fpx)); }
+
+/* The "next up" schedule card loses its coloured wash */
+.timeline .timeline__item.is-next .timeline__card { background: var(--card-a); box-shadow: none; border-color: var(--line-strong, var(--line)); }
+.pl-row.is-next { box-shadow: none; }
+/* buttons keep their colour, lose the glow */
+.btn, .btn--primary, .btn--gold, .chip-btn, .mapbtn { box-shadow: none; }
+/* beats the older dark-mode tint on quick-action icons */
+:root:not([data-calm-off]) body .qa__icon { background: rgba(var(--ov), 0.08) !important; box-shadow: none !important; }
+:root:not([data-calm-off]) body .qa__icon .icon { stroke: var(--text) !important; }
+/* selected tabs/chips: readable text on the dim gold (was navy on gold in dark themes) */
+:root:not([data-theme="light"]) .pl-mode.is-on, :root:not([data-theme="light"]) .pl-cats .chip.is-on,
+:root:not([data-theme="light"]) .filter__btn[aria-selected="true"], :root:not([data-theme="light"]) .tabs__btn[aria-selected="true"] { color: var(--text); }
+.askbar [class*="__ic"], .askbar .ai-mark { box-shadow: none; }

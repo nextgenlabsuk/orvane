@@ -47,6 +47,7 @@ const setSize = async (p, id, s) => { await p.evaluate((id) => document.querySel
   /* ============ TOUCH: press and hold, taps, scrolling (iPhone-sized) ============ */
   {
     const { ctx, page, errors, cdp } = await boot(browser, base, { touch: true });
+    await page.evaluate(() => DAYMATE.Store.setSettings({ personalisation: { ...(DAYMATE.Store.state.settings.personalisation || {}), layout: { order: ['today', 'overview', 'weather', 'quick', 'ask', 'schedule', 'tasks', 'upcoming', 'shopping', 'summary', 'household', 'wellbeing', 'routines', 'notes'], hidden: ['household', 'wellbeing', 'routines', 'notes'], sizes: {}, calm: 1 } } })); await page.waitForTimeout(300);   // 0.86.0 classic layout
     ok('no Edit dashboard button is visible on Home', await page.evaluate(() => { const b = document.querySelector('[data-action="hw-edit"]'); return b.getBoundingClientRect().width <= 1 && b.getBoundingClientRect().height <= 1; }));
     ok('normal Home has no editing chrome', await page.evaluate(() => [...document.querySelectorAll('#homeWidgets .hw-edit')].every((e) => e.hidden) && document.getElementById('hwMenu').hidden && document.getElementById('hwBar').hidden));
 
@@ -134,6 +135,7 @@ const setSize = async (p, id, s) => { await p.evaluate((id) => document.querySel
   /* ============ MOUSE + KEYBOARD (desktop) ============ */
   {
     const { ctx, page, errors } = await boot(browser, base, { vp: { width: 1280, height: 900 } });
+    await page.evaluate(() => DAYMATE.Store.setSettings({ personalisation: { ...(DAYMATE.Store.state.settings.personalisation || {}), layout: { order: ['today', 'overview', 'weather', 'quick', 'ask', 'schedule', 'tasks', 'upcoming', 'shopping', 'summary', 'household', 'wellbeing', 'routines', 'notes'], hidden: ['household', 'wellbeing', 'routines', 'notes'], sizes: {}, calm: 1 } } })); await page.waitForTimeout(300);   // 0.86.0 classic layout
     // mouse press and hold
     let r = await center(page, '#homeWidgets [data-wid="weather"]');
     await page.mouse.move(r.cx, r.y + 40); await page.mouse.down(); await wait(page, 650); await page.mouse.up(); await wait(page, 300);
@@ -148,7 +150,7 @@ const setSize = async (p, id, s) => { await p.evaluate((id) => document.querySel
     for (let i = 1; i <= 8; i++) { await page.mouse.move(h.cx - (host.w * 0.55) * i / 8, h.cy); await wait(page, 25); }
     await page.mouse.up(); await wait(page, 400);
     let wr = await rect(page, '[data-wid="weather"]');
-    ok('dragging the edge handle resizes to Small (one column) with live feedback', (await P(page)).layout === undefined && /Small · 1 × 1/.test(await page.textContent('[data-wid="weather"] .hw-dims')) && wr.w < host.w * 0.6, `${wr.w} ${host.w}`);
+    ok('dragging the edge handle resizes to Small (one column) with live feedback', !(((await P(page)).layout || {}).sizes || {}).weather && /Small · 1 × 1/.test(await page.textContent('[data-wid="weather"] .hw-dims')) && wr.w < host.w * 0.6, `${wr.w} ${host.w}`);
     ok('the grid recalculates straight away: the next Large widget starts a new row', (await rect(page, '[data-wid="quick"]')).y >= wr.b - 1);
     h = await rect(page, '[data-wid="weather"] .hw-rs--x'); await page.mouse.move(h.cx, h.cy); await page.mouse.down();
     for (let i = 1; i <= 8; i++) { await page.mouse.move(h.cx + (host.w * 0.6) * i / 8, h.cy); await wait(page, 25); } await page.mouse.up(); await wait(page, 300);
@@ -215,7 +217,7 @@ const setSize = async (p, id, s) => { await p.evaluate((id) => document.querySel
     const legacy = { order: ['tasks', 'overview', 'weather', 'quick', 'ask', 'schedule', 'upcoming', 'shopping', 'summary', 'household', 'wellbeing', 'routines', 'notes'], hidden: ['upcoming', 'household', 'routines', 'notes'], sizes: { schedule: 's', wellbeing: 'm' } };
     await page.evaluate((legacy) => DAYMATE.Store.setSettings({ personalisation: { palette: 'ocean', layout: legacy } }), legacy);
     await page.reload(); await page.waitForFunction(() => window.DAYMATE); await wait(page, 900); await go(page, '#/home');
-    ok('a layout saved before the grid upgrade loads with the same order and hidden widgets (Today card added first)', (await order(page)).join() === 'today,tasks,overview,weather,quick,ask,schedule,shopping,summary,wellbeing', (await order(page)).join());
+    ok('a layout saved before the grid upgrade loads with the same order and hidden widgets (Today card added first; 0.86.0: Daily overview hidden once)', (await order(page)).join() === 'today,tasks,weather,quick,ask,schedule,shopping,summary,wellbeing', (await order(page)).join());
     ok('its sizes are kept', await page.evaluate(() => document.querySelector('[data-wid="schedule"]').dataset.size === 's' && document.querySelector('[data-wid="wellbeing"]').dataset.size === 'm'));
     ok('the stored data is not rewritten just by loading it (no tall key added, theme kept)', JSON.stringify((await P(page)).layout) === JSON.stringify(legacy) && (await P(page)).palette === 'ocean');
     ok('old layout: no overlaps, no horizontal scroll', (await overlaps(page)) === 0 && await noHScroll(page));

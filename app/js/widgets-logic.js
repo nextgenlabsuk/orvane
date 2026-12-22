@@ -37,13 +37,16 @@ export const colsFor = (width) => (width >= 720 ? 4 : width >= 300 ? 2 : 1);
 
 /** All the layout rules for one set of widgets (Home, or any other page). Every page gets the same grid, sizes and moves. */
 export function createLogic(WIDGETS, opts = {}) {
-  const compactMedium = !!opts.compactMedium;   // Home (0.65.0): Medium is a compact look, so it's a real choice even when as wide as Large
+  const compactMedium = !!opts.compactMedium;
+  const calmHome = !!opts.calmHome;   // 0.86.0: Home only (other pages have their own 'overview' widgets)   // Home (0.65.0): Medium is a compact look, so it's a real choice even when as wide as Large
   const IDS = WIDGETS.map((w) => w.id);
   const meta = (id) => WIDGETS.find((w) => w.id === id) || null;
   const defaultSize = () => 'l';
 
   function defaultLayout() {
-    return { order: IDS.slice(), hidden: WIDGETS.filter((w) => !w.def).map((w) => w.id), sizes: {} };
+    const d = { order: IDS.slice(), hidden: WIDGETS.filter((w) => !w.def).map((w) => w.id), sizes: {} };
+    if (calmHome) { d.hidden = IDS.filter((id) => id === 'overview' || d.hidden.includes(id)); d.calm = 1; }   // 0.86.0 calm Home
+    return d;
   }
   function normaliseLayout(raw) {
     const r = raw && typeof raw === 'object' ? raw : {};
@@ -61,6 +64,9 @@ export function createLogic(WIDGETS, opts = {}) {
     const tall = new Set((Array.isArray(r.tall) ? r.tall : []).filter((id) => meta(id) && meta(id).tall));
     const out = { order, hidden: order.filter((id) => hidden.has(id)), sizes };
     if (tall.size) out.tall = order.filter((id) => tall.has(id));
+    // 0.86.0 calm Home: hide the Daily overview once in layouts saved before it (the Today card above says the same).
+    // `calm` marks the layout as done, so showing it again afterwards sticks.
+    if (calmHome) { if (!r.calm) out.hidden = order.filter((id) => hidden.has(id) || id === 'overview'); out.calm = 1; }
     return out;
   }
   const sizeOf = (layout, id) => { const m = meta(id); const s = layout.sizes && layout.sizes[id]; return m && m.sizes && m.sizes.includes(s) ? s : defaultSize(); };
@@ -69,7 +75,7 @@ export function createLogic(WIDGETS, opts = {}) {
   const hiddenIds = (layout) => layout.order.filter((id) => layout.hidden.includes(id));
   const isDefaultLayout = (layout) => JSON.stringify(normaliseLayout(layout)) === JSON.stringify(defaultLayout());
 
-  const clone = (l) => { const c = { order: l.order.slice(), hidden: l.hidden.slice(), sizes: { ...l.sizes } }; if (l.tall && l.tall.length) c.tall = l.tall.slice(); return c; };
+  const clone = (l) => { const c = { order: l.order.slice(), hidden: l.hidden.slice(), sizes: { ...l.sizes } }; if (l.calm) c.calm = 1; if (l.tall && l.tall.length) c.tall = l.tall.slice(); return c; };
   const isTall = (layout, id) => !!(layout.tall && layout.tall.includes(id) && meta(id) && meta(id).tall);
   /** Swap with the neighbouring VISIBLE widget (hidden ones keep their place in the background order). */
   function move(layout, id, delta) {
@@ -167,20 +173,20 @@ export function createLogic(WIDGETS, opts = {}) {
 }
 
 /* Home */
-const HOME = createLogic(WIDGETS, { compactMedium: true });
+const HOME = createLogic(WIDGETS, { compactMedium: true, calmHome: true });
 /** Starter layouts (0.37.0): one tap in Settings › Personalisation gives Home a sensible shape. Each is an ordinary layout,
  *  so it can be edited afterwards like any other. Anything not listed in `order` is hidden. */
 export const STARTERS = [
   { id: 'parent', name: 'Busy parent', desc: 'Today, the school run, chores and the shopping list up front',
-    order: ['today', 'overview', 'quick', 'schedule', 'tasks', 'shopping', 'household', 'upcoming', 'weather'], sizes: { shopping: 'm', household: 'm' }, tall: ['tasks'] },
+    order: ['today', 'quick', 'schedule', 'tasks', 'shopping', 'household', 'upcoming', 'weather'], sizes: { shopping: 'm', household: 'm' }, tall: ['tasks'] },
   { id: 'wellbeing', name: 'Look after me', desc: 'Mood, water and routines first, then your day',
-    order: ['today', 'overview', 'wellbeing', 'routines', 'tasks', 'upcoming', 'weather', 'ask'], sizes: { weather: 'm' } },
+    order: ['today', 'wellbeing', 'routines', 'tasks', 'upcoming', 'weather', 'ask'], sizes: { weather: 'm' } },
   { id: 'minimal', name: 'Just the essentials', desc: 'Your day at a glance, your tasks and what’s coming up. Nothing else',
-    order: ['today', 'overview', 'tasks', 'upcoming'], sizes: {} },
+    order: ['today', 'tasks', 'upcoming'], sizes: {} },
 ];
 export function starterLayout(id) {
   const st = STARTERS.find((x) => x.id === id); if (!st) return null;
   const rest = WIDGETS.map((w) => w.id).filter((w) => !st.order.includes(w));
-  return HOME.normaliseLayout({ order: [...st.order, ...rest], hidden: rest, sizes: st.sizes, tall: st.tall || [] });
+  return HOME.normaliseLayout({ order: [...st.order, ...rest], hidden: rest, sizes: st.sizes, tall: st.tall || [], calm: 1 });
 }
 export const { IDS, meta, defaultSize, defaultLayout, normaliseLayout, sizeOf, isHidden, visibleIds, hiddenIds, isDefaultLayout, isTall, move, setVisibleOrder, hide, show, setSize, nextSize, setTall, stepSize, spanOf, dimsLabel, fitSize, pack, moveTo, widthChoices, shownSize } = HOME;

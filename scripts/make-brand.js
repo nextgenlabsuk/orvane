@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Builds every Hivora brand file from one drawing: the honeycomb mark (three hive cells, the top one gold with an H).
+// Builds every Hivora brand file from one picture: the folded-H hexagon emblem (0.93.0, Luke's artwork,
+// scripts/brand-source/hivora-emblem.png, square, transparent outside, white inside the hexagon).
+// Before 0.93.0 the mark was the drawn honeycomb (three hive cells); that drawing is kept below as oldMark() for reference.
 //   npm run brand     (needs: npm install && npx playwright install chromium)
 // Writes: app/icons/{icon,favicon,icon-maskable}.svg + PNGs (16/32/48 favicons, 180 apple-touch, 192/512 icons, 512 maskable),
 //         app/assets/logo-mark.svg, app/assets/brand/{hivora-emblem,hivora-logo-dark,hivora-logo-light}.svg, site/og-image.png.
@@ -12,7 +14,7 @@ const out = (p, s) => { fs.writeFileSync(path.join(ROOT, p), s); console.log('wr
 const C = { navyTop: '#14287a', navyBottom: '#060a2a', blue1: '#2f6bff', blue2: '#6b54ff', blue3: '#4a50ff', blue4: '#8a6bff', gold: '#ffd98a', goldDeep: '#ffbf4d', ink: '#0a1540' };
 
 /** The mark in a 512×512 space. Three pointy-top hexagons (radius 84, rounded by a 10px stroke): two blue below, one gold above with a navy H. */
-function mark(id) {
+function oldMark(id) {
   return `<g stroke-linejoin="round" stroke-width="10">`
     + `<path d="M172.9 244L245.6 286L245.6 370L172.9 412L100.2 370L100.2 286Z" fill="url(#${id}a)" stroke="url(#${id}a)"/>`
     + `<path d="M339.1 244L411.8 286L411.8 370L339.1 412L266.4 370L266.4 286Z" fill="url(#${id}b)" stroke="url(#${id}b)"/>`
@@ -20,6 +22,15 @@ function mark(id) {
     + `<path d="M228 154V214M284 154V214M228 184H284" fill="none" stroke="${C.ink}" stroke-width="22" stroke-linecap="round"/>`
     + `</g>`;
 }
+/** 0.93.0: the emblem picture, filling the mark's old box (92..420 in the 512 space). Embedded as a 512px palette PNG
+    (about 23 KB) because an SVG shown as an image can't load other files. */
+const { execFileSync } = require('child_process');
+const EMBLEM_B64 = execFileSync('python3', ['-c', `
+import sys, io, base64
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGBA').resize((512, 512), Image.LANCZOS).quantize(256, method=Image.FASTOCTREE)
+b = io.BytesIO(); im.save(b, 'PNG', optimize=True); sys.stdout.write(base64.b64encode(b.getvalue()).decode())`, path.join(ROOT, 'scripts/brand-source/hivora-emblem.png')]).toString();
+function mark() { return `<image href="data:image/png;base64,${EMBLEM_B64}" x="92" y="92" width="328" height="328"/>`; }
 const markDefs = (id) => `<linearGradient id="${id}a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${C.blue1}"/><stop offset="1" stop-color="${C.blue3}"/></linearGradient>`
   + `<linearGradient id="${id}b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${C.blue3}"/><stop offset="1" stop-color="${C.blue4}"/></linearGradient>`
   + `<linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${C.gold}"/><stop offset="1" stop-color="${C.goldDeep}"/></linearGradient>`;

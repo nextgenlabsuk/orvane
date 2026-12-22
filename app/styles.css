@@ -3035,6 +3035,16 @@ html[data-ui-lt340] .qa-grid { grid-template-columns: 1fr; }
 }
 :root[data-palette="bento"] .nav { border-radius: 16px; }
 
+/* Toasts must keep their high-contrast notification surface in Bento mode.
+   --card-a becomes white in light themes, which otherwise made white toast text
+   disappear on a white notification. Use the dedicated dark toast token instead. */
+:root[data-palette="bento"] .toast {
+  background: var(--toast-bg);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.26);
+  box-shadow: 0 16px 36px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
 /* nested pills and buttons: #251E1B, 10px */
 :root[data-palette="bento"] .btn--ghost, :root[data-palette="bento"] .btn--sm, :root[data-palette="bento"] .mapbtn, :root[data-palette="bento"] .mapbtn--apple,
 :root[data-palette="bento"] .chip, :root[data-palette="bento"] .stat, :root[data-palette="bento"] .mn-sub, :root[data-palette="bento"] .mn-tabs, :root[data-palette="bento"] .hh-tabs {

@@ -167,10 +167,28 @@ Deno.serve(async (req) => {
     const subs = await loadSubs(c.user_id);
     if (subs.length === 0) continue;
 
+    const pushCopy = (() => {
+      const item = c.title.trim();
+      const detail = c.body.trim();
+      const joined = [item, detail].filter(Boolean).join(" · ");
+      switch (c.notif_type) {
+        case "task": return { title: "Task due", body: joined };
+        case "appointment": return { title: "Appointment coming up", body: joined };
+        case "bill": return { title: "Bill reminder", body: joined };
+        case "reminder": return { title: "Reminder", body: joined };
+        case "missed": return { title: "Missed reminder", body: joined.replace(/^Missed:\\s*/, "") };
+        case "date": return { title: "Key date", body: joined };
+        case "chore": return { title: "Chore due", body: joined };
+        default: return { title: c.title, body: c.body };
+      }
+    })();
     const payload = JSON.stringify({
       id: notificationId,
-      title: c.title,
-      body: c.body,
+      type: c.notif_type,
+      sourceType: c.source_type,
+      sourceId: c.source_id,
+      title: pushCopy.title.slice(0, 120),
+      body: pushCopy.body.slice(0, 240),
       tag: c.dedupe_key,
       url: "./#/notifications",
     });

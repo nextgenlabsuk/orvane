@@ -6,7 +6,7 @@
    IMPORTANT: bump VERSION every time you deploy changed files. That creates
    a fresh cache and tells installed copies of the app that an update exists.
    ========================================================================== */
-const VERSION = 'v0.77.0';
+const VERSION = 'v0.78.0';
 const CACHE = `daymate-app-${VERSION}`;
 
 const APP_SHELL = [
@@ -194,9 +194,10 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (_) { data = { body: event.data ? event.data.text() : '' }; }
-  const title = String(data.title || 'Hivora').slice(0, 120);
+  const title = String(data.title || 'Hivora reminder').slice(0, 120);
   const options = {
-    body: String(data.body || '').slice(0, 240),
+    // A push must remain useful even if an older sender omits its body.
+    body: String(data.body || 'Open Hivora to see what needs your attention.').slice(0, 240),
     tag: data.tag || undefined,
     icon: './icons/icon-192.png',
     badge: './icons/favicon-32.png',

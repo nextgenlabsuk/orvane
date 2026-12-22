@@ -252,6 +252,17 @@ select t_rows('premium 15-min lead fires at 09:15',
   'select 1 from public.due_notification_candidates(''2026-11-23T09:15:10Z'') where source_type = ''task'' and lead = 15', 1);
 select t_rows('premium 60-min lead fires at 08:30',
   'select 1 from public.due_notification_candidates(''2026-11-23T08:30:10Z'') where source_type = ''task'' and lead = 60', 1);
+-- 035: when several alert times have already passed (item added late, or moved), only the latest one is sent
+select t_rows('035: at 09:26 (60 and 15 min both passed) only ONE task alert, not two',
+  'select 1 from public.due_notification_candidates(''2026-11-23T09:26:00Z'') where source_type = ''task''', 1);
+select t_ok('035: … and it is the latest one (15 min)',
+  (select lead from public.due_notification_candidates('2026-11-23T09:26:00Z') where source_type = 'task') = 15);
+select t_rows('035: at the due time only the "Due now" alert, not 60 + 15 + 0',
+  'select 1 from public.due_notification_candidates(''2026-11-23T09:30:10Z'') where source_type = ''task''', 1);
+select t_ok('035: … lead 0',
+  (select lead from public.due_notification_candidates('2026-11-23T09:30:10Z') where source_type = 'task') = 0);
+select t_rows('035: the 60-min alert still fires on its own at 08:30 (nothing earlier skipped)',
+  'select 1 from public.due_notification_candidates(''2026-11-23T08:30:10Z'') where source_type = ''task''', 1);
 select t_rows('morning summary at 08:10 London for premium',
   'select 1 from public.morning_summary_candidates(''2026-11-23T08:10:00Z'')', 1);
 select t_rows('morning summary not before 08:00',

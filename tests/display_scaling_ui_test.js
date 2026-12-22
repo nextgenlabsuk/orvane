@@ -61,7 +61,7 @@ const SCREENS = [['Home', '#/home'], ['Planner', '#/planner'], ['Money overview'
   /* 1. Settings › Display & Accessibility: live slider, saved, text size, compact, reset */
   { const { ctx, page, errors } = await boot(browser, { width: 390, height: 844 });
     await go(page, '#/more');
-    ok('Settings › Preferences lists Display & Accessibility at 100%', /Display & Accessibility\s*100%/.test(await page.textContent('#view-more')));
+    ok('Settings › Preferences lists Display & Accessibility at 100%', /Display & accessibility[\s\S]{0,80}100%/i.test(await page.textContent('#view-more')));   // 0.88.0 (spec change): subtitle between name and value
     await go(page, '#/more/display');
     const r = await page.$eval('#dsSize', (e) => ({ min: e.min, max: e.max, step: e.step, value: e.value, label: e.labels && e.labels.length, vt: e.getAttribute('aria-valuetext') }));
     ok('display size slider: 80–130% in 5% steps, labelled, starts at 100%', r.min === '80' && r.max === '130' && r.step === '5' && r.value === '100' && r.label === 1 && r.vt === '100%' && (await page.textContent('#dsSizeOut')) === '100%', JSON.stringify(r));

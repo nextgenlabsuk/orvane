@@ -29,7 +29,7 @@ const results = []; const ok = (n, c, d = '') => results.push([n, !!c, d]);
   await page.waitForFunction(() => navigator.serviceWorker.controller || navigator.serviceWorker.ready.then(() => true), null, { timeout: 8000 });
   await page.reload(); await page.waitForFunction(() => window.DAYMATE && navigator.serviceWorker.controller); await page.waitForTimeout(500);
   ok('check on open: the page asks the server for the service worker again', swHits >= 2, String(swHits));
-  await page.evaluate(() => { location.hash = '#/more'; }); await page.waitForSelector('[data-action="check-updates"]');
+  await page.evaluate(() => { location.hash = '#/more/help'; }); /* 0.88.0 (spec change): Check for updates lives in Help & About */ await page.waitForSelector('[data-action="check-updates"]');
   ok('More tab shows Check for updates with version', (await page.textContent('#updateStatus')).includes(CUR), await page.textContent('#updateStatus'));
   const hitsBefore = swHits;
   await page.click('[data-action="check-updates"]'); await page.waitForTimeout(1500);

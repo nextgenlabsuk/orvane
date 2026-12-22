@@ -63,7 +63,7 @@ async function dragTouch(page, fromId, toId) {
   {
     const { ctx, page, errors, reqs } = await boot(browser, base);
     await go(page, '#/more');
-    ok('Settings lists Personalisation', /Personalisation/.test(await page.textContent('#view-more')));
+    ok('Settings lists Personalisation (0.88.0: as Appearance & theme)', /Appearance & theme/.test(await page.textContent('#view-more')));
     await go(page, '#/more/appearance');
     const txt = await page.textContent('#view-more');
     ok('page is titled Personalisation with the 6 requested sections', /Personalisation/.test(await page.textContent('.sp-head h2')) && ['Theme', 'Accent colour', 'Background', 'Dashboard widgets', 'Widget layout', 'Reset customisation'].every((s) => new RegExp(s, 'i').test(txt)), txt.slice(0, 200));

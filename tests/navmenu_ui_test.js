@@ -20,8 +20,8 @@ const results = []; const ok = (n, c, d) => results.push([n, !!c, d]);
   { const { ctx, page, errors } = await boot({ width: 390, height: 800, touch: true });
     let s = await st(page); ok('default is the Orb: no ☰, Orb shown', !s.cls && s.btn === 'none' && s.orb !== 'none', JSON.stringify(s));
     await page.evaluate(() => { location.hash = '#/more'; }); await page.waitForTimeout(500);
-    ok('Settings landing: grouped iOS style (panels, coloured icons, one line)', await page.evaluate(() => document.querySelectorAll('#view-more .sp-home .rows').length >= 4 && !!document.querySelector('#view-more .row__icon--blue') && !document.querySelector('#view-more .sp-home .rows a[href="#/money"] small')));
-    ok('Settings: Navigation row shows the current style', /Navigation\s*Orb/.test(await page.innerText('#view-more a[href="#/more/navigation"]')));
+    ok('Settings landing: grouped iOS style (panels, coloured icons, one line)', await page.evaluate(() => document.querySelectorAll('#view-more .sp-home .rows').length >= 4 && !!document.querySelector('#view-more .row__icon--blue') && !!document.querySelector('#view-more .sp-home .rows a[href="#/money"] small')));   // 0.88.0 (spec change): every row has a one-line subtitle
+    ok('Settings: Navigation row shows the current style', /Navigation & orb[\s\S]*Orb/.test(await page.innerText('#view-more a[href="#/more/navigation"]')));
     await page.click('#view-more a[href="#/more/navigation"]'); await page.waitForTimeout(500);
     ok('Navigation page: two choices, Orb ticked', (await page.$$('.navpick__opt')).length === 2 && (await page.getAttribute('.navpick__opt[data-v="orb"]', 'aria-checked')) === 'true');
     await page.click('.navpick__opt[data-v="menu"]'); await page.waitForTimeout(400);

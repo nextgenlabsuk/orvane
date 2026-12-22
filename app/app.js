@@ -44,7 +44,7 @@
   const APP = {
     name: 'Hivora',
     tagline: 'Your Life, Better Organised.',
-    version: '0.87.0',
+    version: '0.88.0',
     stage: 3,
     storageKey: 'daymate:v1',          // anonymous / signed-out data (unchanged from Part 1)
     userKeyPrefix: 'daymate:u:',       // per-user cache once signed in
@@ -788,6 +788,7 @@
     user: null,                  // { id, email } when signed in
     entitlement: null,           // { plan, status, currentPeriodEnd } from the server
     configured: false,           // Supabase settings present in config.js
+    syncedAt: 0,                 // 0.88.0: when the last sync finished (Settings' sync pill)
     syncState: 'local',          // local | syncing | synced | offline | error
     syncDetail: '',
     firstSync: false,            // 0.76.0: true while this device has never finished a pull (so empty lists may just be loading)
@@ -815,7 +816,7 @@
     getPlan() { return this.ownPlan() === 'premium' || this.sharedPremium() ? 'premium' : 'free'; },
     planLabel() { return this.getPlan() === 'premium' ? 'Premium' : 'Free plan'; },
     /** Modules call this when account/sync info changes; it refreshes the UI. */
-    set(patch) { Object.assign(this, patch); if (typeof renderAll === 'function' && ui.ready) renderAll(); },
+    set(patch) { if (patch && patch.syncState === 'synced' && this.syncState !== 'synced') this.syncedAt = Date.now(); Object.assign(this, patch); if (typeof renderAll === 'function' && ui.ready) renderAll(); },   // syncedAt (0.88.0): Settings' sync pill
   };
 
   const Entitlements = {
@@ -2068,6 +2069,7 @@
     const next = currentRoute();
     const changed = next !== ui.route;
     ui.route = next;
+    document.documentElement.dataset.route = next;   // 0.88.0: lets CSS adjust per page (Settings header, docked orb)
     if (changed) noteRouteForNudge();
     $$('.view').forEach((v) => {
       const active = v.dataset.view === next;

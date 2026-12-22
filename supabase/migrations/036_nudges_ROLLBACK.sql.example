@@ -1,0 +1,13 @@
+-- Rollback for 036_nudges.sql (Send to partner). Removes the table, its functions and the cleanup job.
+-- Run only if 036 must be undone; the 0.97.0 app copes (it hides Send to partner when the table is missing).
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.unschedule(jobid) from cron.job where jobname = 'hivora-nudges-cleanup';
+  end if;
+end $$;
+drop function if exists public.nudge_send(text, text, text, text, text, text);
+drop function if exists public.nudge_answer(uuid, text);
+drop function if exists public.nudge_seen(uuid);
+drop function if exists public.dm_nudges_cleanup();
+drop table if exists public.nudges;

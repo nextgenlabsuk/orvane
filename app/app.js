@@ -44,7 +44,7 @@
   const APP = {
     name: 'Hivora',
     tagline: 'Your Life, Better Organised.',
-    version: '0.96.0',
+    version: '0.97.0',
     stage: 3,
     storageKey: 'daymate:v1',          // anonymous / signed-out data (unchanged from Part 1)
     userKeyPrefix: 'daymate:u:',       // per-user cache once signed in
@@ -1816,6 +1816,7 @@
     $('#reminderShare').checked = !!(r && r.circleId && Account.circle && r.circleId === Account.circle.id);
     syncShareField();
     $('#reminderDelete').hidden = !r;
+    window.dispatchEvent(new CustomEvent('hivora:reminder-sheet', { detail: { id: r ? r.id : '' } }));   // 0.97.0 Send to partner button (js/nudge.js)
     Modal.open('m-reminder', { focus: r ? null : '#reminderTitle' });
   }
 

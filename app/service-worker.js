@@ -6,7 +6,7 @@
    IMPORTANT: bump VERSION every time you deploy changed files. That creates
    a fresh cache and tells installed copies of the app that an update exists.
    ========================================================================== */
-const VERSION = 'v0.96.0';
+const VERSION = 'v0.97.0';
 const CACHE = `daymate-app-${VERSION}`;
 
 const APP_SHELL = [
@@ -50,6 +50,8 @@ const APP_SHELL = [
   './js/settings.js',
   './js/search.js',
   './js/setup.js',
+  './js/nudge.js',
+  './js/nudge-logic.js',
   './js/uiscale.js',
   './js/admin.js',
   './js/preview.js',
@@ -209,7 +211,10 @@ self.addEventListener('push', (event) => {
     badge: './icons/favicon-32.png',
     data: { url: typeof data.url === 'string' ? data.url : './#/notifications' },
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  const shown = self.registration.showNotification(title, options);
+  // 0.97.0 Send to partner: tell open copies of the app to fetch the new nudge / answer straight away
+  const tell = /^nudge/.test(String(data.type || '')) ? self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => cs.forEach((c) => c.postMessage({ type: 'hivora:nudge' }))) : null;
+  event.waitUntil(tell ? Promise.all([shown, tell]) : shown);
 });
 
 self.addEventListener('notificationclick', (event) => {

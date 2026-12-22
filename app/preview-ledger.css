@@ -1,0 +1,57 @@
+/* ==========================================================================
+   Hivora — "Ledger" preview look (0.87.0). ADMIN PREVIEW ONLY: loads only while the switch in
+   Settings › Admin is on (js/preview.js). Soft cream page, off-white cards, pastel tiles, one deep
+   blue, big money numbers, half-circle spending gauge. Light mode only for now.
+   Sizes use the 0.70.0 scaling units; borders and radii stay px.
+   ========================================================================== */
+:root[data-preview="ledger"][data-theme="light"] body {
+  --page-bg: #F6F3EC; --card-a: #FFFDF8; --card-b: #FFFDF8;
+  --text: #1E1D1A; --muted: #77736A; --text-soft: #57534B;
+  --line: rgba(30, 29, 26, 0.08); --line-strong: rgba(30, 29, 26, 0.14);
+  --accent-text: #2944C7; --grad-accent: #2944C7; --on-accent: #FFFFFF;
+  --shadow-card: none; --shadow-soft: none; --glass-hi: transparent;
+  --lg-blue: #E7EDFA; --lg-mint: #E3F1E8; --lg-butter: #EEF2C9; --lg-lilac: #F3E8F6; --lg-chip: #EFEBE2;
+  background: #F6F3EC;
+}
+:root[data-preview="ledger"][data-theme="light"] .bg-glow { display: none; }
+
+/* Cards */
+:root[data-preview="ledger"][data-theme="light"] .card,
+:root[data-preview="ledger"][data-theme="light"] .overview,
+:root[data-preview="ledger"][data-theme="light"] .td-card { background: #FFFDF8 !important; border: 1px solid rgba(30, 29, 26, 0.07) !important; border-radius: 22px !important; box-shadow: none !important; }
+:root[data-preview="ledger"][data-theme="light"] h1,
+:root[data-preview="ledger"][data-theme="light"] h2 { letter-spacing: -0.025em; }
+
+/* Buttons: pills, one deep blue */
+:root[data-preview="ledger"][data-theme="light"] .btn { border-radius: 999px !important; }
+:root[data-preview="ledger"][data-theme="light"] .btn--primary { background: #2944C7 !important; color: #FFFFFF !important; border: 0 !important; box-shadow: none !important; }
+:root[data-preview="ledger"][data-theme="light"] .btn--ghost,
+:root[data-preview="ledger"][data-theme="light"] .btn--sm:not(.btn--primary) { background: var(--lg-chip) !important; color: #1E1D1A !important; border: 0 !important; }
+
+/* Home: Today card rows as soft tiles, coloured schedule/task tiles */
+:root[data-preview="ledger"][data-theme="light"] .td-row { background: var(--lg-blue) !important; border: 0 !important; border-radius: 16px !important; margin: calc(6 * var(--spx)) 0 !important; }
+:root[data-preview="ledger"][data-theme="light"] .td-row__ic { background: rgba(255, 255, 255, 0.75) !important; border-radius: 12px !important; }
+:root[data-preview="ledger"][data-theme="light"] .timeline__card { border: 0 !important; border-radius: 16px !important; background: var(--lg-blue) !important; }
+:root[data-preview="ledger"][data-theme="light"] .timeline__item:nth-child(even) .timeline__card { background: var(--lg-lilac) !important; }
+:root[data-preview="ledger"][data-theme="light"] .task { background: var(--lg-butter) !important; border: 0 !important; border-radius: 16px !important; }
+
+/* Tabs and switches: cream track, white pill for the picked one */
+:root[data-preview="ledger"][data-theme="light"] .mn-tabs,
+:root[data-preview="ledger"][data-theme="light"] .mn-sub { background: var(--lg-chip) !important; border: 0 !important; border-radius: 999px !important; }
+:root[data-preview="ledger"][data-theme="light"] .mn-tabs .is-on,
+:root[data-preview="ledger"][data-theme="light"] .mn-sub .is-on { background: #FFFDF8 !important; color: #1E1D1A !important; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important; }
+
+/* Money: the number that matters, big */
+:root[data-preview="ledger"][data-theme="light"] .mn-hero__big { font-size: calc(48 * var(--fpx)) !important; line-height: 1.1; letter-spacing: -0.035em; font-weight: 700; color: #1E1D1A !important; }
+:root[data-preview="ledger"][data-theme="light"] .mn-have__tile--exp { background: var(--lg-mint) !important; border: 0 !important; border-radius: 16px !important; }
+:root[data-preview="ledger"][data-theme="light"] .mn-have__tile--proj { background: var(--lg-blue) !important; border: 0 !important; border-radius: 16px !important; }
+:root[data-preview="ledger"][data-theme="light"] .mn-have__safe { background: var(--lg-butter); border-radius: 16px; padding: calc(10 * var(--spx)) calc(12 * var(--spx)); }
+
+/* Spending: half-circle gauge (money.js draws half-length slices while this preview is on) */
+:root[data-preview="ledger"][data-theme="light"] .mn-donut--half { aspect-ratio: 2 / 1; overflow: hidden; width: 100%; }
+:root[data-preview="ledger"][data-theme="light"] .mn-donut--half svg { height: 200%; transform: rotate(180deg); }
+:root[data-preview="ledger"][data-theme="light"] .mn-donut--half .mn-slice { stroke-width: 22; stroke-linecap: round; }
+:root[data-preview="ledger"][data-theme="light"] .mn-donut--half .mn-slice.is-on { stroke-width: 28; }
+:root[data-preview="ledger"][data-theme="light"] .mn-donut--half .mn-donut__track { stroke: #ECE8DE; stroke-width: 22; }
+:root[data-preview="ledger"][data-theme="light"] .mn-donut--half .mn-donut__mid { top: auto; bottom: calc(4 * var(--px)); left: 0; right: 0; transform: none; }
+:root[data-preview="ledger"][data-theme="light"] .mn-donut--half .mn-donut__mid b { font-size: calc(34 * var(--fpx)); letter-spacing: -0.03em; }

@@ -16,6 +16,7 @@ import { pagesSettingsHtml } from './pagewidgets.js';
 import { NOTES } from './whatsnew.js';
 import { admin, checkAdmin, loadStats, adminHtml } from './admin.js';
 import { feedbackLinks } from './feedbackfoot.js';
+import { PREVIEWS, previewId, setPreview } from './preview.js';
 import { navSettingsHtml, navName } from './navmenu.js';
 import { read as uiRead, save as uiSave, apply as uiApply, summary as uiSummary, TEXT_SIZES, MIN as UI_MIN, MAX as UI_MAX, STEP as UI_STEP, DEFAULTS as UI_DEFAULTS, isDefault as uiIsDefault, effectiveSize as uiEffective } from './uiscale.js';
 
@@ -214,7 +215,15 @@ export function initSettingsHub(DM) {
         ${row({ action: 'reset-data', icon: 'trash', title: 'Erase all data', sub: 'Removes everything on this device and in your account', danger: true, chev: false })}
       </div><p class="fine">Erasing always asks you to confirm first.</p>`;
     },
-    admin() { if (!admin.stats && !admin.loading && !admin.error) setTimeout(() => loadStats(redraw), 0); return adminHtml(esc, icon); },
+    admin() {
+      if (!admin.stats && !admin.loading && !admin.error) setTimeout(() => loadStats(redraw), 0);
+      // 0.87.0: try a new look on this device before it goes to everyone (js/preview.js). Admins only.
+      const L = PREVIEWS.ledger, on = previewId() === 'ledger', dark = document.documentElement.dataset.theme !== 'light';
+      return `<h3 class="group-title">Preview looks</h3>
+        <div class="rows">${sw({ action: 'admin-preview', icon: 'sliders', title: `${L.name} look`, sub: L.note, on, attrs: ' data-id="ledger"' })}</div>
+        <p class="fine" id="admPreviewNote">${on && dark ? 'It’s on, but you’re in dark mode: switch to light mode to see it.' : 'Only on this device, and only you can see it. Nobody else’s app changes.'}</p>
+        ${adminHtml(esc, icon)}`;
+    },
     ai(info) { return `${content.aiOnly(info)}<h3 class="group-title">Weather &amp; location</h3>${content.weatherOnly()}`; },
     privacy(info) { return `${content.privacyOnly()}<h3 class="group-title">Your data</h3>${content.dataOnly(info)}`; },
     help(info) {
@@ -316,10 +325,17 @@ export function initSettingsHub(DM) {
       <div class="sp-body" data-page="${p}">${content[p](info)}</div></div>`;
   }
 
+  // 0.87.0: preview looks are for admins only. Signed out, or the database says no: switch it off on this device.
+  function guardPreview() {
+    if (!previewId()) return;
+    const u = Account.user;
+    if (!u ? Account.authResolved : (admin.uid === u.id && !admin.checking && !admin.is)) setPreview('');
+  }
+
   function draw() {
     const host = document.getElementById('view-more');
     if (!host || DM.route !== 'more') return;
-    checkAdmin(Account.user ? Account.user.id : null, redraw);
+    checkAdmin(Account.user ? Account.user.id : null, redraw).then(guardPreview);
     const info = DM.moreInfo(); const p = page();
     const scroll = window.scrollY;
     host.innerHTML = p ? subpage(p, info) : landing(info);
@@ -352,6 +368,7 @@ export function initSettingsHub(DM) {
 
   DM.registerActions({
     'admin-refresh': () => loadStats(redraw),
+    'admin-preview': () => { if (!admin.is) return; setPreview(previewId() === 'ledger' ? '' : 'ledger'); hub.keep = true; draw(); const b = document.querySelector('[data-action="admin-preview"]'); if (b) b.focus(); },
     /* 0.70.0 Display & Accessibility */
     'ds-text': (el) => { uiSave({ ...uiRead(), text: el.dataset.v }); hub.keep = true; draw(); const b = document.querySelector(`.ds-seg__b--${el.dataset.v}`); if (b) b.focus(); },
     'ds-compact': () => { const c = uiRead(); uiSave({ ...c, compact: !c.compact }); hub.keep = true; draw(); const b = document.querySelector('[data-action="ds-compact"]'); if (b) b.focus(); },

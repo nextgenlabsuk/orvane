@@ -14,10 +14,12 @@ export function initGlance(DM) {
   grid.before(sec);
 
   const tile = (href, ic, label, value, sub, tone = '') => {
-    const signal = Number(value) > 0 || (label === 'Next appointment' && value !== 'None');
+    const emoji = ({ check: '📋', calendar: '📅', bell: '🔔', clock: '⏰' })[ic] || '✨';
+    const count = /^\\d+$/.test(String(value)) && Number(value) > 0 ? String(value) : '';
+    const signal = !!count || (label === 'Next appointment' && value !== 'None');
     const classes = ['gtile', tone ? `gtile--${tone}` : '', signal ? 'gtile--signal' : ''].filter(Boolean).join(' ');
     const description = [label, value, sub].filter(Boolean).join(': ');
-    return `<li class="glance__li"><a class="${classes}" href="${href}" aria-label="${esc(description)}"><span class="gtile__ico">${icon(ic)}</span><span class="gtile__val" aria-hidden="true">${esc(value)}</span><span class="gtile__lbl" aria-hidden="true">${esc(label)}</span><span class="gtile__sub" aria-hidden="true">${esc(sub || '')}</span>${signal ? '<span class="gtile__status" aria-hidden="true"></span>' : ''}</a></li>`;
+    return `<li class="glance__li"><a class="${classes}" href="${href}" aria-label="${esc(description)}"><span class="gtile__ico" aria-hidden="true">${emoji}</span>${count ? `<span class="gtile__badge" aria-hidden="true">${esc(count)}</span>` : (signal ? '<span class="gtile__status" aria-hidden="true"></span>' : '')}</a></li>`;
   };
 
   function draw() {
@@ -42,7 +44,7 @@ export function initGlance(DM) {
       tile('#/planner', 'check', 'Done today', String(doneToday), doneToday ? 'Nice work' : 'Not yet'),
       tile('#/planner', 'calendar', 'Tomorrow', String(tomorrowCount), tomorrowCount ? 'planned' : 'Free so far'),
       tile('#/planner', 'calendar', 'Next 7 days', String(weekCount), weekCount ? 'coming up' : 'Quiet week'),
-      `<li class="glance__li"><button type="button" class="gtile${toBuy ? ' gtile--signal' : ''}" data-action="open-shopping" aria-label="Shopping list: ${toBuy} items to buy"><span class="gtile__ico">${icon('basket')}</span><span class="gtile__val" aria-hidden="true">${toBuy}</span><span class="gtile__lbl" aria-hidden="true">Shopping list</span><span class="gtile__sub" aria-hidden="true">${toBuy ? 'to buy' : 'All ticked off'}</span>${toBuy ? '<span class="gtile__status" aria-hidden="true"></span>' : ''}</button></li>`,
+      `<li class="glance__li"><button type="button" class="gtile${toBuy ? ' gtile--signal' : ''}" data-action="open-shopping" aria-label="Shopping list: ${toBuy} items to buy"><span class="gtile__ico" aria-hidden="true">🛒</span>${toBuy ? `<span class="gtile__badge" aria-hidden="true">${toBuy}</span>` : ''}</button></li>`,
     ].join('')}</ul>`;
   }
   DM.onRender(draw);

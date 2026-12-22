@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.80.0', title: 'A cleaner Hivora experience', lines: ['A crisp minimalist look with cleaner cards, clearer type and a floating black-glass navigation dock.'] },
   { v: '0.79.0', title: 'A calmer Hivora look', lines: ['A warmer ink-and-ivory theme with honey-gold actions, softer surfaces and clearer contrast.'] },
   { v: '0.78.0', title: 'Notifications that tell you more', lines: ['In-app pop-up notifications keep their readable Hivora colours in Bento mode.', 'Phone alerts now lead with what is due and include the task, appointment, bill or reminder name.'] },
   { v: '0.77.0', title: 'Saved lists → meals', lines: ['Each saved shopping list now has Add to meals. Pick a day and breakfast, lunch or dinner, and it’s on your meal planner.', 'Its items become the meal’s ingredients, so Shop for this week can add them to your list.'] },

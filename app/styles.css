@@ -3339,3 +3339,83 @@ h1, h2, h3, .headline h1, .section__head h2 { letter-spacing: -0.02em; }
 @media (prefers-reduced-transparency: reduce) {
   .nav { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+
+/* 0.81.0 — Apple Watch-inspired glance circles.
+   Replace the honeycomb/count tiles with a compact icon matrix; the full
+   accessible descriptions remain on each control for VoiceOver. */
+.glance { margin: calc(8 * var(--spx)) 0 calc(10 * var(--spx)); }
+.glance__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  justify-content: start;
+  align-items: center;
+  gap: 12px;
+  overflow: visible;
+  scroll-snap-type: none;
+  padding: 4px 2px 8px;
+  margin: 0;
+}
+.glance__li { width: 44px; height: 44px; margin: 0 !important; }
+.gtile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  grid-template-columns: 1fr;
+  grid-template-areas: "ico";
+  background: var(--card-a);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07), inset 0 1px 0 rgba(255,255,255,0.08);
+  text-align: center;
+  text-decoration: none;
+  overflow: visible;
+  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+.gtile:hover { transform: translateY(-1px); border-color: var(--accent-text); }
+.gtile:active { transform: scale(0.94); }
+.gtile__ico {
+  grid-area: ico;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.gtile__ico .icon { width: 19px; height: 19px; stroke-width: 1.9; }
+.gtile--accent .gtile__ico { color: var(--gold-text); }
+.gtile--warn .gtile__ico { color: #F43F5E; }
+.gtile--signal { border-color: rgba(255,201,92,0.42); }
+.gtile--signal .gtile__ico { color: var(--accent-text); }
+.gtile--warn.gtile--signal { border-color: rgba(244,63,94,0.5); }
+.gtile--warn.gtile--signal .gtile__ico { color: #F43F5E; }
+.gtile__val, .gtile__lbl, .gtile__sub { display: none !important; }
+.gtile__status {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #10B981;
+  border: 2px solid var(--card-a);
+  box-shadow: 0 0 0 1px rgba(16,185,129,0.22);
+}
+.gtile--accent .gtile__status { background: #FFC95C; box-shadow: 0 0 0 1px rgba(255,201,92,0.24); }
+.gtile--warn .gtile__status { background: #F43F5E; box-shadow: 0 0 0 1px rgba(244,63,94,0.22); }
+.gtile:focus-visible { outline: 2px solid #10B981; outline-offset: 3px; }
+@media (min-width: 900px) {
+  .glance { margin: calc(8 * var(--spx)) 0 calc(10 * var(--spx)); }
+  .glance__grid { display: grid; grid-template-columns: repeat(8, 44px); gap: 14px; overflow: visible; }
+  .gtile { width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gtile { transition: none; }
+}

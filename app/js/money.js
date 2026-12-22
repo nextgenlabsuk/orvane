@@ -302,10 +302,12 @@ export function initMoney(DM) {
   /** The doughnut: one ring of slices (SVG circles with dashes), total or the picked category in the middle, legend underneath. */
   function chartHtml(b, br) {
     const R = 84, C = 2 * Math.PI * R, GAP = br.used > 1 ? 2.5 : 0;
+    // 0.87.0 admin preview look (js/preview.js): a half-circle gauge. Slices are drawn half length on the same circle.
+    const rootEl = document.documentElement, half = rootEl.dataset.preview === 'ledger' && rootEl.dataset.theme === 'light', K = half ? 0.5 : 1;
     const sel = br.rows.find((r) => r.cat === sliceCat && r.spent > 0);
     let off = 0;
     const slices = br.rows.filter((r) => r.spent > 0).map((r) => {
-      const len = r.share * C, d = `<circle class="mn-slice${sel ? (sel.cat === r.cat ? ' is-on' : ' is-dim') : ''}" data-cat="${r.cat}" data-action="mn-slice" cx="100" cy="100" r="${R}" stroke-dasharray="${Math.max(0.01, len - GAP).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"><title>${esc(r.label)}: ${esc(formatPence(r.spent))}, ${r.pctText}</title></circle>`;
+      const len = r.share * C, d = `<circle class="mn-slice${sel ? (sel.cat === r.cat ? ' is-on' : ' is-dim') : ''}" data-cat="${r.cat}" data-action="mn-slice" cx="100" cy="100" r="${R}" stroke-dasharray="${Math.max(0.01, (len - GAP) * K).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-off * K).toFixed(2)}"><title>${esc(r.label)}: ${esc(formatPence(r.spent))}, ${r.pctText}</title></circle>`;
       off += len; return d;
     }).join('');
     const cmp = spendCompare(b, budgetData(shiftMonth(month, -1)));
@@ -314,8 +316,8 @@ export function initMoney(DM) {
       : sel ? `<small>${esc(sel.label)}</small><b>${esc(formatPence(sel.spent))}</b><span>${sel.pctText} of spending</span>`
       : `<small>Spent</small><b>${esc(formatPence(br.total))}</b>${cmpText ? `<span class="mn-donut__cmp mn-donut__cmp--${cmp.diff > 0 ? 'up' : 'down'}">${cmpText}</span>` : ''}`;
     return `<section class="card mn-chart mn-sec--chart"><div class="mn-chart__head"><h2>Spending breakdown</h2><span class="fine">${br.total ? 'Tap a slice for the details' : ''}</span></div>
-      <div class="mn-donut" role="img" aria-label="${br.total ? esc(br.rows.filter((r) => r.spent).map((r) => `${r.label} ${formatPence(r.spent)}, ${r.pctText}`).join('; ')) : 'No spending yet this month'}">
-        <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="mn-donut__track" cx="100" cy="100" r="${R}"/>${slices}</svg>
+      <div class="mn-donut${half ? ' mn-donut--half' : ''}" role="img" aria-label="${br.total ? esc(br.rows.filter((r) => r.spent).map((r) => `${r.label} ${formatPence(r.spent)}, ${r.pctText}`).join('; ')) : 'No spending yet this month'}">
+        <svg viewBox="0 0 200 200" aria-hidden="true"><circle class="mn-donut__track" cx="100" cy="100" r="${R}"${half ? ` stroke-dasharray="${(C / 2).toFixed(2)} ${C.toFixed(2)}"` : ''}/>${slices}</svg>
         <div class="mn-donut__mid" aria-live="polite">${mid}</div></div>
       ${br.total ? `<div class="mn-legend">${br.rows.filter((r) => r.spent > 0).map((r) => `<button type="button" class="mn-legend__i${sel && sel.cat === r.cat ? ' is-on' : ''}" data-action="mn-slice" data-cat="${r.cat}" aria-pressed="${!!(sel && sel.cat === r.cat)}"><i data-cat="${r.cat}"></i><span>${esc(r.label)}</span><em>${r.pctText}</em></button>`).join('')}</div>`
         : `<p class="fine mn-chart__empty">Log a shop or mark a bill paid and it shows here, split by category.</p>`}

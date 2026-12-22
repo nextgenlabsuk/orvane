@@ -15,7 +15,7 @@ export function initGlance(DM) {
 
   const tile = (href, ic, label, value, sub, tone = '') => {
     const emoji = ({ check: '📋', calendar: '📅', bell: '🔔', clock: '⏰' })[ic] || '✨';
-    const count = /^\\d+$/.test(String(value)) && Number(value) > 0 ? String(value) : '';
+    const count = /^\d+$/.test(String(value)) && Number(value) > 0 ? String(value) : '';
     const signal = !!count || (label === 'Next appointment' && value !== 'None');
     const classes = ['gtile', tone ? `gtile--${tone}` : '', signal ? 'gtile--signal' : ''].filter(Boolean).join(' ');
     const description = [label, value, sub].filter(Boolean).join(': ');

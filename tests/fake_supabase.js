@@ -7,7 +7,7 @@ window.makeFakeBackend = () => {
   let tick = Date.parse('2030-01-01T00:00:00Z');
   const stamp = () => new Date((tick += 1000)).toISOString();
   const circles = { members: [], invites: {}, tries: {}, seq: 0 };       // members: [{cid, uid}]
-  const be = { tables, settings, circles, displayCodes: {}, noDisplays: false, offline: false, rejectTitle: null, failTable: null, calls: [], seedUser(uid, plan = 'free') {
+  const be = { tables, settings, circles, nudges: [], pushes: [], displayCodes: {}, noDisplays: false, offline: false, rejectTitle: null, failTable: null, calls: [], seedUser(uid, plan = 'free') {
     settings.profiles.push({ id: uid, display_name: '', timezone: 'Europe/London', updated_at: stamp() });
     settings.user_preferences.push({ user_id: uid, onboarded: false, premium_interest: false, memory_collection_paused: true });
     settings.notification_preferences.push({ user_id: uid, push_enabled: false, tasks_enabled: true, appointments_enabled: true, reminders_enabled: true, bills_enabled: true, lead_minutes: [0], default_time: '09:00:00', morning_summary_enabled: false, morning_summary_time: '08:00:00' });
@@ -40,6 +40,13 @@ window.makeFakeBackend = () => {
         if (be.offline) return netErr();
         if (be.failTable === this.t && this.op !== 'select') return { data: null, error: { message: 'simulated server error', code: '500' } };
         if (be.noDisplays && this.t === 'display_devices') return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.display_devices'" } };
+        if (this.t === 'nudges') {                       // 036: read-only to clients; RLS = sender or receiver
+          if (be.noNudges) return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public.nudges'" } };
+          if (this.op !== 'select') return { data: null, error: { message: 'permission denied for table nudges', code: '42501' } };
+          let rows = be.nudges.filter((r) => (r.from_user === uid || r.to_user === uid) && this.filters.every((f) => f(r)));
+          if (this.ord) rows = rows.slice().sort((a, b) => (a[this.ord[0]] < b[this.ord[0]] ? -1 : 1) * (this.ord[1] ? 1 : -1));
+          return { data: rows.slice(0, this.lim).map((r) => ({ ...r })), error: null };
+        }
         const store = tables[this.t] || settings[this.t];
         if (!store) return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public." + this.t + "'" } };
         const own = (r) => ((this.t === 'shopping_items' || this.t === 'meals' || this.t === 'helpers' || (this.t === 'household_info' && (['note', 'date', 'chore'].includes(r.category) || (be.eventsBills && r.category === 'amount') || (be.incomeShare && r.category === 'income'))) || (be.eventsBills && (this.t === 'appointments' || this.t === 'reminders'))) && r.circle_id && r.circle_id === myCircle()) || r[tables[this.t] ? 'user_id' : (this.t === 'profiles' ? 'id' : 'user_id')] === uid;
@@ -109,6 +116,29 @@ window.makeFakeBackend = () => {
         if (name === 'money_display_off') { delete be.money[uid]; return { data: { ok: true }, error: null }; }
       }
       if (be.noCircles) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } };
+      if (name.startsWith('nudge_')) {                   // 036: Send to partner (mirrors supabase/migrations/036_nudges.sql)
+        if (be.noNudges) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.' + name } };
+        const mc = circles.members.find((m) => m.uid === uid); const other = mc && circles.members.find((m) => m.cid === mc.cid && m.uid !== uid);
+        if (name === 'nudge_send') {
+          if (!other) return { data: { ok: false, error: 'no_partner' }, error: null };
+          const okMsg = args.p_kind === 'shopping' ? ['grab', 'out', 'passing', 'have'] : ['forget', 'do', 'late', 'fyi'];
+          const t = String(args.p_item_title || '').replace(/\s+/g, ' ').trim();
+          if (!['shopping', 'reminder'].includes(args.p_kind) || !okMsg.includes(args.p_msg) || !t || !args.p_item_id) return { data: { ok: false, error: 'bad_input' }, error: null };
+          const day = Date.now() - 864e5;
+          if (be.nudges.filter((n) => n.from_user === uid && Date.parse(n.created_at) > day).length >= (be.nudgeLimit || 30)) return { data: { ok: false, error: 'limit' }, error: null };
+          const id = 'nnnnnnnn-0000-4000-8000-' + String(++circles.seq).padStart(12, '0');
+          be.nudges.push({ id, circle_id: mc.cid, from_user: uid, to_user: other.uid, kind: args.p_kind, item_id: String(args.p_item_id), item_title: t.slice(0, 80), item_detail: String(args.p_item_detail || '').slice(0, 120),
+            msg: args.p_msg, note: String(args.p_note || '').slice(0, 140), answer: null, answered_at: null, seen_at: null, created_at: new Date().toISOString() });
+          return { data: { ok: true, id }, error: null };
+        }
+        const n = be.nudges.find((x) => x.id === args.p_id);
+        if (name === 'nudge_answer') {
+          if (!['on_it', 'got_it', 'cant', 'ok'].includes(args.p_answer)) return { data: { ok: false, error: 'bad_input' }, error: null };
+          if (!n || n.to_user !== uid) return { data: { ok: false, error: 'not_found' }, error: null };
+          n.answer = args.p_answer; n.answered_at = new Date().toISOString(); n.seen_at = n.seen_at || n.answered_at; return { data: { ok: true }, error: null };
+        }
+        if (name === 'nudge_seen') { if (!n || n.to_user !== uid) return { data: { ok: false }, error: null }; n.seen_at = n.seen_at || new Date().toISOString(); return { data: { ok: true }, error: null }; }
+      }
       const cid = myCircle();
       const names = (c) => circles.members.filter((m) => m.cid === c).map((m) => ({ user_id: m.uid, name: (settings.profiles.find((p) => p.id === m.uid) || {}).display_name || 'Your partner', me: m.uid === uid }));
       if (name === 'circle_status') return { data: cid ? { events_bills: !!be.eventsBills, income_share: !!be.incomeShare, partner_premium: !!be.partnerPremium, circle_id: cid, members: names(cid), invite_expires_at: Object.values(circles.invites).find((i) => i.cid === cid) ? new Date(Date.now() + 36e5).toISOString() : null } : { circle_id: null, members: [], events_bills: !!be.eventsBills, income_share: !!be.incomeShare }, error: null };
@@ -142,7 +172,7 @@ window.makeFakeBackend = () => {
       }
       return { error: null };
     };
-    return { from: (t) => new Q(t), rpc, functions: { invoke: async () => ({ data: { sent: 1 }, error: null }) }, auth: {} };
+    return { from: (t) => new Q(t), rpc, functions: { invoke: async (fn, o = {}) => { be.pushes.push({ fn, from: uid, body: o.body || null }); return { data: { sent: 1 }, error: null }; } }, auth: {} };
   }
   be.client = client;
   return be;

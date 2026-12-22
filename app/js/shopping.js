@@ -7,6 +7,7 @@
 import { SHOP_CATEGORIES, groupItems, parseItem, catLabel, describe, stepQty, qtyCount, qtyLabel, MAX_COUNT, trolley } from './shopping-logic.js';
 import { getPref, setPref } from './prefs.js';
 import { makeSharedDot } from './shared-dot.js';
+import { nudgeShopBits } from './nudge.js';
 
 export function initShopping(DM) {
   const { Store, UI } = DM;
@@ -63,10 +64,11 @@ export function initShopping(DM) {
         <button type="button" class="btn btn--sm btn--primary shop__qtydone" data-action="shop-qty-done">Done</button>
         <button type="button" class="link-btn shop__qtyedit" data-action="edit-shop">Change name, amount or aisle</button>
       </div>` : '';
+    const nb = nudgeShopBits(i);                        // 0.97.0 Send to partner: button + "Asked Sonya" line
     return `<li class="shop__item${i.checked ? ' is-checked' : ''}${isNew ? ' is-new' : ''}${open ? ' is-qty' : ''}" data-id="${esc(i.id)}">
       <button type="button" class="check" role="checkbox" aria-checked="${i.checked}" data-action="toggle-shop" aria-label="${i.checked ? 'Untick' : 'Tick off'}: ${esc(i.name)}">${icon('check')}</button>
-      <button type="button" class="shop__main" data-action="shop-qty-open" aria-expanded="${open}" aria-label="${esc(i.name)}${i.quantity ? `, ${esc(i.quantity)}` : ''}. Tap to say how many"><span class="shop__name">${esc(i.name)}</span>${q}${sharedDot(i)}</button>
-      <button type="button" class="icon-btn icon-btn--danger" data-action="delete-shop" aria-label="Remove ${esc(i.name)}">${icon('trash')}</button>
+      <button type="button" class="shop__main" data-action="shop-qty-open" aria-expanded="${open}" aria-label="${esc(i.name)}${i.quantity ? `, ${esc(i.quantity)}` : ''}. Tap to say how many"><span class="shop__name">${esc(i.name)}</span>${q}${sharedDot(i)}${nb.line}</button>
+      ${nb.btn}<button type="button" class="icon-btn icon-btn--danger" data-action="delete-shop" aria-label="Remove ${esc(i.name)}">${icon('trash')}</button>
       ${box}
     </li>`;
   }

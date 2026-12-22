@@ -3646,3 +3646,53 @@ html.su-open, html.su-open body { overflow: hidden; }
 :root[data-theme="light"][data-palette="bento"] .filter__btn[aria-selected="true"],
 :root[data-theme="light"][data-palette="bento"] .filter__btn.is-on { color: #120F0E; }
 :root[data-palette="bento"]:not([data-theme="light"]) .task.is-done .task__title { color: #A8A09B; }
+
+/* ==========================================================================
+   0.97.0 Send to partner (js/nudge.js): send buttons, the sender's line, the send sheet, the Home card
+   ========================================================================== */
+.nudge-btn { color: var(--accent-text); }
+.nudge-btn.is-sent { background: rgba(var(--blue-rgb), 0.14); }
+.nudge-line { display: block; margin-top: calc(2 * var(--spx)); font-size: calc(12.5 * var(--fpx)); font-weight: 600; line-height: 1.3; color: var(--accent-text); white-space: normal; }
+.nudge-line[data-answer="cant"] { color: var(--muted); }
+.nudge-sheetrow { padding: 0 calc(20 * var(--spx)) calc(4 * var(--spx)); }
+.nudge-sheetrow:has(.nudge-sheetbtn[hidden]) { display: none; }
+.nudge-sheetbtn { width: 100%; justify-content: center; gap: calc(8 * var(--spx)); }
+.nudge-sheetrow .nudge-line { margin: calc(6 * var(--spx)) 0 0; text-align: center; }
+.nudge-item { display: flex; align-items: center; gap: calc(12 * var(--spx)); padding: calc(12 * var(--spx)); border-radius: 16px; border: 1px solid var(--line); background: var(--card-a); }
+.nudge-item--sheet { margin-bottom: calc(14 * var(--spx)); }
+.nudge-item__ic { width: calc(40 * var(--px)); height: calc(40 * var(--px)); flex: none; border-radius: 12px; display: grid; place-items: center; }
+.nudge-item__ic .icon { width: calc(20 * var(--px)); height: calc(20 * var(--px)); }
+.nudge-item__ic--shopping { color: #B45309; background: rgba(245, 158, 11, 0.18); }
+.nudge-item__ic--reminder { color: #2563EB; background: rgba(54, 92, 245, 0.16); }
+:root[data-theme="dark"] .nudge-item__ic--shopping { color: #FBBF24; }
+:root[data-theme="dark"] .nudge-item__ic--reminder { color: #93B4FF; }
+.nudge-item__txt { min-width: 0; display: grid; gap: calc(2 * var(--spx)); }
+.nudge-item__txt b { font-weight: 600; font-size: calc(15.5 * var(--fpx)); overflow-wrap: anywhere; }
+.nudge-item__txt small { font-size: calc(13 * var(--fpx)); color: var(--muted); overflow-wrap: anywhere; }
+.nudge-pills { display: flex; flex-wrap: wrap; gap: calc(8 * var(--spx)); margin: calc(6 * var(--spx)) 0 calc(14 * var(--spx)); }
+.nudge-pill { min-height: calc(36 * var(--px)); padding: calc(7 * var(--spx)) calc(14 * var(--spx)); border-radius: 999px; border: 1px solid var(--line-strong, var(--line));
+  background: transparent; color: var(--text); font: 600 calc(14 * var(--fpx))/1.2 var(--font); cursor: pointer; }
+.nudge-pill.is-on { background: var(--text); color: var(--bg-solid, #0b1220); border-color: var(--text); }
+:root[data-theme="light"] .nudge-pill.is-on { color: #fff; }
+.nudge-pill:focus-visible { outline: 2px solid var(--blue, #365CF5); outline-offset: 2px; }
+.nudge-share { align-items: flex-start; margin-top: calc(4 * var(--spx)); }
+.nudge-share span { display: grid; gap: calc(2 * var(--spx)); } .nudge-share small { color: var(--muted); font-size: calc(13 * var(--fpx)); }
+#nudgeNote { font-size: max(16px, calc(16 * var(--fpx))); }
+#nudgeSend { gap: calc(8 * var(--spx)); }
+.nudge-small { margin: calc(8 * var(--spx)) 0 0; font-size: calc(12.5 * var(--fpx)); line-height: 1.45; color: var(--muted); text-align: center; flex-basis: 100%; }
+/* Home: the card above the widgets */
+.nudge-inbox { display: grid; gap: calc(10 * var(--spx)); margin: 0 0 calc(14 * var(--spx)); }
+.nudge-card { padding: calc(14 * var(--spx)); border-radius: 20px; border: 1px solid rgba(var(--blue-rgb), 0.35); background: var(--card-a); box-shadow: 0 0 0 1px rgba(var(--blue-rgb), 0.08); }
+.nudge-card__head { display: flex; align-items: center; gap: calc(10 * var(--spx)); }
+.nudge-card__head b { font-weight: 700; font-size: calc(15 * var(--fpx)); }
+.nudge-card__head small { color: var(--muted); font-size: calc(13 * var(--fpx)); }
+.nudge-card__av { width: calc(34 * var(--px)); height: calc(34 * var(--px)); flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: calc(15 * var(--fpx)); color: #fff; background: #2F55E4; }
+.nudge-card__x { margin-left: auto; }
+.nudge-card__msg { margin: calc(10 * var(--spx)) 0; font-size: calc(21 * var(--fpx)); line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+.nudge-card__btns { display: flex; flex-wrap: wrap; gap: calc(8 * var(--spx)); margin-top: calc(12 * var(--spx)); }
+.nudge-card__btns .btn { gap: calc(6 * var(--spx)); }
+.nudge-card--compact .nudge-card__msg { font-size: calc(17 * var(--fpx)); }
+.nudge-bell { display: grid; gap: calc(10 * var(--spx)); margin-bottom: calc(18 * var(--spx)); }
+#m-nudge .sheet__actions { flex-wrap: wrap; }
+.shop__main:has(.nudge-line) { flex-wrap: wrap; row-gap: 0; }
+.shop__main .nudge-line { flex-basis: 100%; order: 9; text-align: left; }

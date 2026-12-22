@@ -27,21 +27,31 @@ export function initTheme(DM) {
     const onChange = () => { if (read() === 'auto') applyTheme('auto'); };
     if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
   }
-  /* Header sun/moon button: flips Day <-> Night through the same radio the Settings control uses, so the choice syncs like any other. */
-  const tog = document.getElementById('themeToggle'), togUse = document.getElementById('themeToggleUse');
-  const paintToggle = () => {
-    if (!tog) return; const night = document.documentElement.dataset.theme !== 'light';
-    tog.setAttribute('aria-label', night ? 'Switch to day mode' : 'Switch to night mode'); tog.title = night ? 'Day mode' : 'Night mode';
-    if (togUse) togUse.setAttribute('href', night ? '#i-sun' : '#i-moon');
+  /* 0.91.0 header Light / Dark pill. Picks go through the same radio the Settings control uses, so the choice syncs like any
+     other. With "Auto" chosen in Settings, the pill shows whichever the phone is using; tapping one makes it fixed. */
+  const pill = document.getElementById('themeToggle');
+  const opts = pill ? [...pill.querySelectorAll('[data-theme-pick]')] : [];
+  const pick = (v) => {
+    const r = document.querySelector('#themeSeg input[name="theme"][value="' + v + '"]');
+    if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } else setThemePref(v);
   };
-  if (tog) {
-    tog.addEventListener('click', () => {
-      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-      const r = document.querySelector('#themeSeg input[name="theme"][value="' + next + '"]');
-      if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } else setThemePref(next);
+  const paintPill = () => {
+    if (!pill) return; const on = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    pill.dataset.on = on;
+    opts.forEach((b) => { const yes = b.dataset.themePick === on; b.setAttribute('aria-checked', String(yes)); b.tabIndex = yes ? 0 : -1; });
+  };
+  if (pill) {
+    pill.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-theme-pick]'); if (!b) return;
+      if (b.getAttribute('aria-checked') !== 'true' || read() === 'auto') pick(b.dataset.themePick);
     });
-    new MutationObserver(paintToggle).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    paintToggle();
+    pill.addEventListener('keydown', (e) => {   // radio-group keys: arrows move and choose
+      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault(); const next = pill.dataset.on === 'light' ? 'dark' : 'light';
+      pick(next); const b = opts.find((o) => o.dataset.themePick === next); if (b) b.focus();
+    });
+    new MutationObserver(paintPill).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    paintPill();
   }
   const radios = () => [...document.querySelectorAll('#themeSeg input[name="theme"]')];
   const show = () => { const v = read(); radios().forEach((r) => { r.checked = r.value === v; }); };

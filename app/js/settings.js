@@ -30,25 +30,8 @@ const FAQ = [
   ['How do I move to a new phone?', 'Sign in with the same account and your data syncs across. You can also download a backup from Data & Backup.'],
 ];
 
-export function initSettingsHub(DM) {
-  const { Store, Account } = DM;
-  const { esc, icon, plural } = DM.helpers;
-  const mail = CONFIG.contactEmail || '';
-
-  const PAGES = {
-    account:       { title: 'Account details', icon: 'user', desc: 'Photo, name, plan and security' },
-    notifications: { title: 'Notifications', icon: 'bell', desc: 'Alerts, reminder times, morning summary' },
-    ai:            { title: 'AI & Weather', icon: 'sparkles', desc: 'Hivora AI, memory, and your location and weather' },
-    appearance:    { title: 'Personalisation', icon: 'image', desc: 'Themes, colours, backgrounds and your Home dashboard' },
-    display:       { title: 'Display & Accessibility', icon: 'sliders', desc: 'Display size, text size and compact mode, on this device' },
-    navigation:    { title: 'Navigation', icon: 'device', desc: 'How you move between pages on your phone' },
-    privacy:       { title: 'Privacy & Data', icon: 'shield', desc: 'Analytics, permissions, backup, sync and erasing data' },
-    help:          { title: 'Help & About', icon: 'info', desc: 'FAQs, contact, version and what’s new' },
-    displays:      { title: 'Paired displays', icon: 'device', desc: 'Kitchen displays showing your day: rename, night clock, remove' },
-    admin:         { title: 'Admin', icon: 'chart', desc: 'Hivora at a glance. Totals only, never anyone’s data.' },
-  };
-  /* what search looks through */
-  const INDEX = [
+/* what Settings search, and the header Search (js/search.js), look through: [page, label, keywords] */
+export const SETTINGS_INDEX = [
     ['account', 'Profile photo', 'profile photo picture avatar image upload change remove'],
     ['account', 'Profile and name', 'name display name profile account sign in sign out email password plan premium subscription'],
     ['account', 'Change password', 'password security reset change'],
@@ -83,7 +66,26 @@ export function initSettingsHub(DM) {
     ['help', 'Contact support', 'help support contact email feedback report problem bug'],
     ['help', 'What’s new', 'release notes changes new version'],
     ['help', 'Terms and privacy policy', 'terms privacy policy legal credits'],
-  ];
+];
+
+export function initSettingsHub(DM) {
+  const { Store, Account } = DM;
+  const { esc, icon, plural } = DM.helpers;
+  const mail = CONFIG.contactEmail || '';
+
+  const PAGES = {
+    account:       { title: 'Account details', icon: 'user', desc: 'Photo, name, plan and security' },
+    notifications: { title: 'Notifications', icon: 'bell', desc: 'Alerts, reminder times, morning summary' },
+    ai:            { title: 'AI & Weather', icon: 'sparkles', desc: 'Hivora AI, memory, and your location and weather' },
+    appearance:    { title: 'Personalisation', icon: 'image', desc: 'Themes, colours, backgrounds and your Home dashboard' },
+    display:       { title: 'Display & Accessibility', icon: 'sliders', desc: 'Display size, text size and compact mode, on this device' },
+    navigation:    { title: 'Navigation', icon: 'device', desc: 'How you move between pages on your phone' },
+    privacy:       { title: 'Privacy & Data', icon: 'shield', desc: 'Analytics, permissions, backup, sync and erasing data' },
+    help:          { title: 'Help & About', icon: 'info', desc: 'FAQs, contact, version and what’s new' },
+    displays:      { title: 'Paired displays', icon: 'device', desc: 'Kitchen displays showing your day: rename, night clock, remove' },
+    admin:         { title: 'Admin', icon: 'chart', desc: 'Hivora at a glance. Totals only, never anyone’s data.' },
+  };
+  const INDEX = SETTINGS_INDEX;
 
   /* Pages that were merged: old links, search results and tests still land in the right place. */
   const ALIAS = { weather: 'ai', data: 'privacy' };

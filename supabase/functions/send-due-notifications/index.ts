@@ -176,7 +176,7 @@ Deno.serve(async (req) => {
         case "appointment": return { title: "Appointment coming up", body: joined };
         case "bill": return { title: "Bill reminder", body: joined };
         case "reminder": return { title: "Reminder", body: joined };
-        case "missed": return { title: "Missed reminder", body: joined.replace(/^Missed:\\s*/, "") };
+        case "missed": return { title: "Missed reminder", body: joined.replace(/^Missed:\s*/i, "") };
         case "date": return { title: "Key date", body: joined };
         case "chore": return { title: "Chore due", body: joined };
         default: return { title: c.title, body: c.body };

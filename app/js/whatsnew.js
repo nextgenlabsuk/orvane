@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.92.0', title: 'Menu icons fixed', lines: ['Fixed: in day mode the round menu buttons showed as dark circles with no icons. They are white with clear icons now.'] },
   { v: '0.91.0', title: 'A fresh new header', lines: ['New Hivora emblem at the top, and a Light / Dark switch you can see at a glance.', 'New Search button: find any task, bill, appointment, shopping item, note or setting.'] },
   { v: '0.90.0', title: 'Upcoming: just this week', lines: ['Upcoming on Home shows this week only, with smaller rows so it all fits. Tap Later to see the rest.', 'Things your partner added now show their initial and say who added them.'] },
   { v: '0.89.0', title: 'One alert at a time', lines: ['Fixed: a reminder set just a few minutes ahead no longer sends every alert at once (24 h, 1 h, 15 min…). You get the latest one.', 'Reminders made further ahead still alert at each time you picked.'] },

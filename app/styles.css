@@ -3787,3 +3787,15 @@ body { --card-b: var(--card-a); --shadow-card: none; --shadow-soft: none; --glas
 /* Very narrow phones (under 360px), or under 390px with the Menu button too: the emblem stays, the word steps aside */
 @media (max-width: 359.98px) { .brand__word { display: none; } }
 @media (max-width: 389.98px) { body.nav-menu .brand__word { display: none; } }
+
+/* 0.92.0 Orb menu icons in day mode (Luke, 22 Dec: "the icons still don't show properly on the menu").
+   The black-glass dock reskin set --bar-bg to rgba(0,0,0,.75) in light mode, and the orb's round buttons use --bar-bg
+   with the light-mode text colour (dark navy), so the icons were navy on black: invisible. In day mode the buttons
+   are now white with navy icons; night mode is unchanged (white icons on black glass). Every theme. */
+@media (max-width: 899.98px) {
+  :root[data-theme="light"] .orb__item:not(.orb__item--add):not([aria-current="page"]) {
+    background: rgba(255, 255, 255, 0.96); color: #101B50; border-color: rgba(16, 27, 80, 0.14);
+    box-shadow: 0 8px 20px -8px rgba(16, 27, 80, 0.45);
+  }
+  :root[data-theme="light"] .orb__item[aria-current="page"] { color: #101B50; }
+}

@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.83.0', title: 'Glance icons made visible', lines: ['Home circles now use colourful visible icons and small count badges.'] },
   { v: '0.82.0', title: 'A new glance at your day', lines: ['Home shortcuts now use colourful Apple Watch-style circular icons in a compact honeycomb layout.'] },
   { v: '0.81.0', title: 'At a glance, simplified', lines: ['The large honeycomb tiles are now compact circular icons, with subtle status dots instead of visible labels and counts.'] },
   { v: '0.80.0', title: 'A cleaner Hivora experience', lines: ['A crisp minimalist look with cleaner cards, clearer type and a floating black-glass navigation dock.'] },

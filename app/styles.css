@@ -2282,7 +2282,7 @@ button, .btn, .row, .qa, .nav__item { -webkit-tap-highlight-color: transparent; 
 .ics__check{display:flex;gap:calc(10 * var(--spx));align-items:center;margin:calc(10 * var(--spx)) 0;font-size:calc(15.2 * var(--fpx))}
 .ics__note{margin:calc(6 * var(--spx)) 0}
 
-/* A green dot marks what is shared with a partner */
+/* A green dot marks what is shared with a partner; the partner's own items show their initial (0.90.0) */
 .shared-dot{display:inline-block;width:calc(8 * var(--px));height:calc(8 * var(--px));margin-left:calc(7 * var(--spx));border-radius:50%;background:#36d399;box-shadow:0 0 0 2px rgba(54,211,153,.22),0 0 8px rgba(54,211,153,.55);vertical-align:middle;flex:none}
 .shared-dot--theirs{background:#5fd1e6;box-shadow:0 0 0 2px rgba(95,209,230,.22),0 0 8px rgba(95,209,230,.5)}
 
@@ -3692,3 +3692,21 @@ body { --card-b: var(--card-a); --shadow-card: none; --shadow-soft: none; --glas
   :root[data-route="more"] #view-more { padding-bottom: calc(76 * var(--spx)); }
 }
 .sp-home .row__badge { color: var(--text-soft); background: rgba(var(--ov), 0.08); font-weight: 650; }
+
+/* 0.90.0 Upcoming: smaller rows so a whole week fits on one screen; who added a shared item */
+#upcomingList .uplist { gap: calc(5 * var(--spx)); }
+#upcomingList .up { gap: calc(10 * var(--spx)); padding: calc(6 * var(--spx)) calc(4 * var(--spx)) calc(6 * var(--spx)) calc(8 * var(--spx)); border-radius: 14px; }
+#upcomingList .up__chip { position: relative; width: calc(30 * var(--px)); height: calc(30 * var(--px)); border-radius: 10px; }
+#upcomingList .up__chip .icon { width: calc(16 * var(--px)); height: calc(16 * var(--px)); }
+#upcomingList .up__title { font-size: calc(14.5 * var(--fpx)); }
+#upcomingList .up__meta { margin-top: 0; font-size: calc(12 * var(--fpx)); }
+#upcomingList .tick { width: calc(30 * var(--px)); height: calc(30 * var(--px)); }
+#upcomingList .icon-btn { width: calc(32 * var(--px)); height: calc(32 * var(--px)); }
+#upcomingList .upgroup + .upgroup { margin-top: calc(10 * var(--spx)); }
+.up-none { margin: 0; padding: calc(6 * var(--spx)) calc(2 * var(--spx)); font-size: calc(13.5 * var(--fpx)); color: var(--muted); }
+.up__who { position: absolute; right: calc(-5 * var(--px)); bottom: calc(-5 * var(--px)); width: calc(17 * var(--px)); height: calc(17 * var(--px));
+  border-radius: 50%; display: grid; place-items: center; font-size: calc(10 * var(--fpx)); font-weight: 800; line-height: 1;
+  color: #04232b; background: #5fd1e6; box-shadow: 0 0 0 2px var(--card-a, #0b1220); }
+.up__by { color: var(--accent-text, #5fd1e6); font-weight: 600; }
+.shared-dot--theirs { width: calc(17 * var(--px)); height: calc(17 * var(--px)); display: inline-grid; place-items: center; vertical-align: calc(1 * var(--px));
+  font-size: calc(10 * var(--fpx)); font-weight: 800; line-height: 1; color: #04232b; font-style: normal; text-decoration: none; }

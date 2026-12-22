@@ -61,6 +61,7 @@ export const SETTINGS_INDEX = [
     ['data', 'Erase all data', 'erase delete reset clear data'],
     ['data', 'Sync status', 'sync status cloud account offline'],
     ['displays', 'Paired displays', 'kitchen display tablet tv screen pair paired remove revoke night clock rename fully kiosk'],
+    ['help', 'Run setup again', 'setup start onboarding wizard welcome layout first run tour'],
     ['help', 'Check for updates', 'update version check latest install'],
     ['help', 'Copy diagnostics', 'diagnostics debug log error report problem support technical details'],
     ['help', 'Contact support', 'help support contact email feedback report problem bug'],
@@ -237,6 +238,7 @@ export function initSettingsHub(DM) {
         ${mail ? row({ href: fb.problem, ext: true, icon: 'flag', title: 'Report a problem', sub: 'Opens an email with a few questions to fill in' }) : ''}
         ${row({ action: 'copy-diagnostics', icon: 'copy', title: 'Copy diagnostics', sub: 'Technical details only, to paste into an email. Nothing is sent.', chev: false })}
         ${mail ? row({ href: fb.feedback, ext: true, icon: 'sparkles', title: 'Send feedback', sub: 'Ideas and things you’d change' }) : ''}
+        ${row({ action: 'setup-open', icon: 'sliders', title: 'Run setup again', sub: 'Look, Home layout, navigation, reminders and more, step by step' })}
         ${row({ action: 'check-updates', icon: 'repeat', title: 'Check for updates', subId: 'updateStatus', sub: info.updateReady ? 'An update is ready, tap to install' : `Version ${DM.APP.version} · tap to check`, chev: false })}
         ${info.standalone ? '' : row({ action: 'install-app', icon: 'device', title: 'Install Hivora', sub: 'Add it to your Home Screen like an app' })}
       </div>

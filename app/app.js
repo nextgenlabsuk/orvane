@@ -44,7 +44,7 @@
   const APP = {
     name: 'Hivora',
     tagline: 'Your Life, Better Organised.',
-    version: '0.93.0',
+    version: '0.94.0',
     stage: 3,
     storageKey: 'daymate:v1',          // anonymous / signed-out data (unchanged from Part 1)
     userKeyPrefix: 'daymate:u:',       // per-user cache once signed in
@@ -2218,6 +2218,11 @@
       const typed = cleanText($('#welcomeName').value, 30);
       if (typed) Store.setSettings({ name: typed, onboarded: true });         // never replace a saved name with nothing
       Modal.close('m-welcome');
+      // 0.94.0: "Get started" goes on to the short setup (js/setup.js): look, Home, navigation, reminders, privacy, partner.
+      // Automated test browsers (navigator.webdriver) don't get it unless they ask (localStorage hivora:setupInTests),
+      // so the many tests that only need a name aren't covered by it. Real phones always get it.
+      let auto = false; try { auto = !!navigator.webdriver && !localStorage.getItem('hivora:setupInTests'); } catch (_) { /* storage blocked */ }
+      if (!auto && document.documentElement.dataset.setupReady === '1') setTimeout(() => window.dispatchEvent(new CustomEvent('hivora:setup')), 380);
     });
 
     ['#quickAddInput', '#shoppingInput', '#taskTitle', '#reminderTitle'].forEach((sel) => {

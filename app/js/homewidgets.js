@@ -135,6 +135,8 @@ export function initHomeWidgets(DM) {
       const yes = await confirmDialog({ title: `Use “${st.name}”?`, message: 'This replaces your Home layout. You can still move, resize and hide widgets afterwards, or reset to the default.', okLabel: 'Use this layout' }); if (!yes) return;
       setSaved(l); UI.toast(`Home set to ${st.name}`);
     },
+    // 0.94.0 first-run setup: a starter (or 'default') with no confirm, because the person just picked it on a fresh Home
+    'hw-starter-set': (el) => { const id = el.dataset.id; const l = id === 'default' ? defaultLayout() : starterLayout(id); if (l) setSaved(l); },
     'hw-reset-saved': async () => {
       const yes = await confirmDialog({ title: 'Reset your dashboard layout?', message: 'Widgets go back to their default order, sizes and visibility. Your theme isn’t changed.', okLabel: 'Reset layout' }); if (!yes) return;
       setSaved(defaultLayout()); UI.toast('Dashboard reset');

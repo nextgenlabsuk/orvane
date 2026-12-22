@@ -15,7 +15,7 @@ export function initQuickAdd(DM) {
     { id: 'reminder', icon: 'bell', title: 'Reminder', sub: 'A nudge at the right time', run: () => DM.views.openReminderSheet() },
     { id: 'shopping', icon: 'basket', title: 'Shopping item', sub: 'Add to your list', act: 'open-shopping' },
     // 0.73.0: money from anywhere (each opens the form Money already uses)
-    { id: 'spend', icon: 'card', title: 'Spending', sub: 'A shop, fuel, a takeaway', run: () => (DM.Entitlements.has('budgeting') ? fire('mn-spend-new') : fire('open-premium', { feature: 'budgeting' })) },
+    { id: 'spend', icon: 'card', title: 'Spending', sub: 'A shop, fuel, a takeaway', run: () => fire('mn-spend-new') },   // 0.96.0: logging spending is free
     { id: 'bill', icon: 'receipt', title: 'Bill', sub: 'Rent, energy, phone…', act: 'mn-add', attrs: { dir: 'out' } },
     { id: 'pay', icon: 'wallet', title: 'Pay', sub: 'Wages, benefits, money in', act: 'mn-add', attrs: { dir: 'in' } },
     { id: 'chore', icon: 'sofa', title: 'Household chore', sub: 'Repeating jobs at home', act: 'hh-new', attrs: { kind: 'chore' } },

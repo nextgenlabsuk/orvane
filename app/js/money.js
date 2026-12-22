@@ -169,7 +169,7 @@ export function initMoney(DM) {
 
   /** 0.47.0: pay and bills for the money month on one list, in date order, with a running total. */
   function timelineHtml(items, amounts, today, st) {
-    const tl = moneyTimeline(items, Store.state.reminders, amounts, month, pay(), today, Entitlements.has('budgeting'));
+    const tl = moneyTimeline(items, Store.state.reminders, amounts, month, pay(), today, true);   // 0.96.0: logged spending always counts
     if (!tl.rows.length) return '';
     const unpaid = (r) => r.type === 'out' && !r.paid;
     // 0.69.0: this month is a forecast that starts from what you actually have now (moneyForecast in money-logic): a bill
@@ -212,10 +212,27 @@ export function initMoney(DM) {
     return `${formatPence(o.incomeIn)} in, ${formatPence(o.incomeToCome)} expected`;
   }
 
+  /* 0.96.0 (decision 2): free users log spending too. This card is where they see and fix this money month's spending
+     (older months, the chart, categories and budgets stay Premium: the one Premium advert on this page sits here). */
+  function freeSpendHtml(items) {
+    const r = range(), list = items.filter((h) => h.kind === 'spend' && h.date >= r.from && h.date <= r.to)
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const total = list.reduce((n, e) => n + (e.pence || 0), 0), shown = list.slice(0, 5);
+    const rows = shown.map((e) => `<li class="mn-tx" data-id="${esc(e.id)}"><button type="button" class="mn-tx__btn" data-action="mn-spend-edit" aria-label="Edit ${esc(e.title)}">${catIc(e.cat)}<span class="mn-tx__mid"><b>${esc(e.title)}</b><small>${esc(niceDate(e.date))}</small></span><span class="mn-tx__amt">-${esc(formatPence(e.pence))}</span></button></li>`).join('');
+    return `<div class="card mn-fsp" id="mnFreeSpend">
+        <div class="mn-fsp__head"><h3>Spending this month</h3><strong>${list.length ? '-' + esc(formatPence(total)) : ''}</strong></div>
+        ${list.length ? `<ul class="mn-txs">${rows}</ul>${list.length > shown.length ? `<p class="fine">and ${list.length - shown.length} more this month</p>` : ''}`
+          : '<p class="fine">Log a shop, fuel or a takeaway and Hivora takes it off, so you see what is really left.</p>'}
+        <div class="mn-actions"><button type="button" class="btn btn--primary" data-action="mn-spend-new">${icon('plus')} Add spending</button></div>
+        <p class="fine mn-fsp__pro">Spending by category, budgets and past months come with Premium. <button type="button" class="linkbtn" data-action="open-premium" data-feature="budgeting">See Premium</button></p>
+      </div>`;
+  }
+
   function overviewHtml() {
     const items = Store.state.household, amounts = inheritAmounts(Store.state.reminders, amountMap(items)), bills = Store.state.reminders.filter((r) => r.kind === 'bill');
     const premium = Entitlements.has('budgeting');
-    const o = monthOverview(items, bills, amounts, month, premium, pay(), todayStr());
+    // 0.96.0 (decision 2): logging spending is free, so it always counts in the figures; budgets stay Premium.
+    const o = monthOverview(items, bills, amounts, month, true, pay(), todayStr());
     /* 0.55.0: Spare after budget = Left minus what each budget can still spend (only once a budget is set). 0.67.0: one formula, in money-logic. */
     const pd = payDay(), sug = suggestedPayDay(items);
     const nudge = pd === 1 && sug > 1 && getPref('payDayNudge') !== false
@@ -227,22 +244,22 @@ export function initMoney(DM) {
     const next = nextPay(items, todayStr());
     const today = todayStr(), isNow = month === periodKeyFor(today, pay());
     const setup = setupHtml(items, pd);
-    const st = isNow ? safeToSpend(items, Store.state.reminders, amounts, today, pay(), premium) : null;
+    const st = isNow ? safeToSpend(items, Store.state.reminders, amounts, today, pay(), true) : null;
     // 0.69.0: You have now (+ Expected + Projected) leads; Spare after budget follows as the month's plan.
     // 0.73.0: Overview is about cash. Spare after budget moved to Expenses › Categories (as "After your budgets").
-    const hero = st && st.hasPay ? haveHero(st, premium) : '';
+    const hero = st && st.hasPay ? haveHero(st, true) : '';
     return `${monthNav()}${setup || nudge}${isNow ? askHtml(items, today) : ''}
-      ${hero || `<div class="card mn-sum mn-hero mn-hero--${o.left < 0 ? 'neg' : 'pos'}"><small>${o.left < 0 ? (pd === 1 ? 'Short by the end of the month' : 'Short by payday') : premium ? (pd === 1 ? 'By the end of the month' : 'By payday') : 'After this month’s bills'}</small>
-        <strong class="mn-hero__big">${esc(formatPence(Math.abs(premium ? o.left : o.leftAfterBills)))}</strong>
+      ${hero || `<div class="card mn-sum mn-hero mn-hero--${o.left < 0 ? 'neg' : 'pos'}"><small>${o.left < 0 ? (pd === 1 ? 'Short by the end of the month' : 'Short by payday') : (pd === 1 ? 'By the end of the month' : 'By payday')}</small>
+        <strong class="mn-hero__big">${esc(formatPence(Math.abs(o.left)))}</strong>
         <p class="fine">${nothing ? 'Add your pay and your bills to see what is left each month.' : next ? `Next pay: ${esc(next.title)} on ${esc(niceDate(next.date))}.` : (pd === 1 ? 'No more pay expected this month.' : 'No more pay expected before the next money month.')}</p></div>`}
       ${timelineHtml(items, amounts, today, st)}
       ${hero ? '' : `<div class="card mn-ov"><ul class="mn-ov__list">
         ${line('Money in', `+${formatPence(o.incomeTotal)}`, 'mn-in', inSub(o))}
         ${line('Bills', `-${formatPence(o.bills)}`, 'mn-out', `${o.billCount} ${o.billCount === 1 ? 'bill' : 'bills'}${o.billsMissing ? `, ${o.billsMissing} without an amount` : ''}`)}
-        ${premium ? line('Spending', `-${formatPence(o.spending)}`, 'mn-out', 'What you logged in Expenses') : ''}
-        <li class="mn-ov__row mn-ov__total"><span>${pd === 1 ? 'By month end' : 'By payday'}<small>${premium ? 'After bills and spending' : 'After bills'}${o.incomeToCome ? ' · if expected pay arrives' : ''}</small></span><strong>${o.left < 0 && premium || o.leftAfterBills < 0 && !premium ? '-' : ''}${esc(formatPence(Math.abs(premium ? o.left : o.leftAfterBills)))}</strong></li>
+        ${line('Spending', `-${formatPence(o.spending)}`, 'mn-out', premium ? 'What you logged in Expenses' : 'What you logged')}
+        <li class="mn-ov__row mn-ov__total"><span>${pd === 1 ? 'By month end' : 'By payday'}<small>After bills and spending${o.incomeToCome ? ' · if expected pay arrives' : ''}</small></span><strong>${o.left < 0 ? '-' : ''}${esc(formatPence(Math.abs(o.left)))}</strong></li>
       </ul></div>`}
-      ${premium ? '' : `<div class="card mn-lock mn-lock--slim"><p>Log your day-to-day spending too and Hivora subtracts it, so you see what is really left.</p><button type="button" class="btn btn--gold" data-action="open-premium" data-feature="budgeting">${icon('sparkles')} See Premium</button></div>`}
+      ${premium ? '' : freeSpendHtml(items)}
       <div class="mn-actions mn-actions--two"><button type="button" class="btn btn--primary" data-action="mn-add" data-dir="out">${icon('plus')} Add a bill</button><button type="button" class="btn" data-action="mn-add" data-dir="in">${icon('plus')} Add pay</button></div>
       ${o.billsMissing && !hero ? `<p class="fine mn-note">Bills without an amount are left out, so the total is a little low. Add amounts in Expenses › Bills.</p>` : ''}
       ${pdRow}
@@ -719,9 +736,8 @@ export function initMoney(DM) {
     },
     'mn-month': (el) => { month = shiftMonth(month, Number(el.dataset.n) || 0); sliceCat = ''; DM.views.renderAll(); },
     'mn-spend-new': () => openSpend(''),
-    /* 0.75.0: after the shop, log what you paid for the ticked items (Premium, like all spending for now) */
+    /* 0.75.0: after the shop, log what you paid for the ticked items. 0.96.0: free, like all spending logging */
     'mn-spend-shop': () => {
-      if (!Entitlements.has('budgeting')) { const b = document.createElement('button'); b.hidden = true; b.dataset.action = 'open-premium'; b.dataset.feature = 'budgeting'; document.body.appendChild(b); b.click(); b.remove(); return; }
       const t = trolley(Store.state.shopping); if (!t.count) { UI.toast('Tick off what you bought first'); return; }
       const go = () => openSpend('', t);
       if (Modal.isOpen('m-shopping')) { Modal.close('m-shopping'); setTimeout(go, 260); } else go();

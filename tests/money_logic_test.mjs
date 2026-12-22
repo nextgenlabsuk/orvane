@@ -355,7 +355,7 @@ ok('freqLabel', freqLabel('fortnightly') === 'Every 2 weeks' && freqLabel('x') =
   ok('display figures: in, bills paid, spending, left = what you have now', f.in === 278760 && f.bills === 0 && f.spending === 6000 && f.left === 278760 - 6000 && f.have === f.left && f.from === '2026-12-01' && f.to === '2026-12-31', JSON.stringify(f));
   ok('display figures: projected = have − rent still to pay; spare is still the month’s plan', f.projected === f.have - 123514 && f.toCome === 34000 + (130000 - 123514) && f.spare === (278760 - 123514 - 6000) - f.toCome, JSON.stringify(f));
   const free = M.displayFigures(items, rem, M.amountMap(items), '2026-12-09', 1, false);
-  ok('free plan: what you have (rent not paid yet), no spare', free.left === 278760 && free.projected === 278760 - 123514 && !('spare' in free) && free.spending === 0, JSON.stringify(free));
+  ok('free plan: what you have (rent not paid yet) after logged spending, no spare', free.left === 278760 - 6000 && free.projected === 278760 - 6000 - 123514 && !('spare' in free) && free.spending === 6000, JSON.stringify(free));   // 0.96.0 (spec change): logging spending is free, so it counts
   ok('only numbers and two dates', Object.keys(f).sort().join() === 'bills,budget,expected,from,have,in,left,projected,spare,spending,to,toCome' && f.in - f.budget === 278760 - 170000, JSON.stringify(f));
 }
 

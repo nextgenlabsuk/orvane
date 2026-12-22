@@ -576,29 +576,31 @@ export function spareAfterBudget(o, b) {
   // ever means overspending a budget or spending in a category with no budget, never just having bills.
   return { pence: o.left - b.toCome, toCome: b.toCome, budget: b.totalLimit, planned: o.incomeTotal - b.totalLimit - (b.unbudgetedBills || 0), billsOutside: b.unbudgetedBills || 0, logged: o.spending > 0, payToCome: o.incomeToCome || 0 };
 }
-/** The figure Money leads with for the month you're in today:
+/** The figure Money leads with for the month you're in today (logged spending always counts, 0.96.0):
  *  'spare' (Premium with a budget) > 'safe' (any pay added: pay received so far − bills up to payday − spending)
  *  > 'left' (bills or pay but no pay window) > 'none' (Money is empty). Every screen that shows "the money figure" uses this. */
 export function moneyHeadline(items, reminders, amounts, today, payDay = 1, premium = false) {
+  // 0.96.0 (decision 2): logging spending is free, so logged spending always counts; `premium` now only adds budgets (spare).
   const ym = periodKeyFor(today, payDay);
-  const o = monthOverview(items, reminders, amounts, ym, premium, payDay, today);
+  const o = monthOverview(items, reminders, amounts, ym, true, payDay, today);
   const sp = premium ? spareAfterBudget(o, budgetSummary(items, reminders, amounts, ym, payDay, today)) : null;
-  const st = safeToSpend(items, reminders, amounts, today, payDay, premium);
+  const st = safeToSpend(items, reminders, amounts, today, payDay, true);
   // 0.69.0: lead with the money you actually have; expected pay and the projection come with it, never inside it.
   if (st.hasPay) return { kind: 'have', pence: st.have, expected: st.expected, expectedCount: st.expectedCount, projected: st.projected, perDay: st.perDay, days: st.days, safe: st, spare: sp, overview: o };
   if (sp) return { kind: 'spare', pence: sp.pence, spare: sp, overview: o };
   if (!o.incomeCount && !o.billCount) return { kind: 'none', pence: 0, overview: o };
-  return { kind: 'left', pence: premium ? o.left : o.leftAfterBills, overview: o };
+  return { kind: 'left', pence: o.left, overview: o };
 }
 
 /* ---------------- 0.56.0: the five figures for Money on the kitchen display (behind a PIN) ---------------- */
 /** The money month you're in today: Money in, Bills, Spending, Left and (once a budget is set) Spare after budget,
  *  the same sums as Money › Overview. Only these numbers ever leave the phone for the display. */
-export function displayFigures(items, reminders, amounts, today, payDay = 1, withSpending = false) {
+export function displayFigures(items, reminders, amounts, today, payDay = 1, premium = false) {
+  // 0.96.0: spending always counts (logging it is free); `premium` only adds the budget plan (spare).
   const ym = periodKeyFor(today, payDay), p = periodFor(ym, payDay);
-  const o = monthOverview(items, reminders, amounts, ym, withSpending, payDay, today);
-  const sp = withSpending ? spareAfterBudget(o, budgetSummary(items, reminders, amounts, ym, payDay)) : null;
-  const st = safeToSpend(items, reminders, amounts, today, payDay, withSpending);
+  const o = monthOverview(items, reminders, amounts, ym, true, payDay, today);
+  const sp = premium ? spareAfterBudget(o, budgetSummary(items, reminders, amounts, ym, payDay)) : null;
+  const st = safeToSpend(items, reminders, amounts, today, payDay, true);
   // 0.69.0: the display leads with the money you actually have. in / bills / spending are what has really happened
   // (pay that arrived, bills paid, spending logged), so in − bills − spending = left = what you have now. Expected pay and
   // the projection travel separately (have / expected / projected: shown once migration 034 lets the database keep them).
@@ -608,7 +610,7 @@ export function displayFigures(items, reminders, amounts, today, payDay = 1, wit
     ? { from: st.from, to: st.to, in: st.bank.payIn, bills: st.bank.billsOut, spending: st.bank.spent, left: st.have, have: st.have, expected: st.expected, projected: st.projected }
     : st.hasPay
     ? { from: st.from, to: st.to, in: st.moneyIn, bills: st.billsPaid, spending: st.spending, left: st.have, have: st.have, expected: st.expected, projected: st.projected }
-    : { from: p.from, to: p.to, in: o.incomeIn, bills: o.bills, spending: o.spending, left: withSpending ? o.left : o.leftAfterBills };
+    : { from: p.from, to: p.to, in: o.incomeIn, bills: o.bills, spending: o.spending, left: o.left };
   // 0.59.0: budget, for Planned spare. 0.68.0/0.69.0: the display works the plan out as in − budget, so `budget` is set so
   // that in − budget is the phone's plan (pay − budgets − bills outside a budget); no database change.
   if (sp) { out.spare = sp.pence; out.toCome = sp.toCome; out.budget = out.in - sp.planned; }

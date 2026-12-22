@@ -77,7 +77,7 @@ const closeAll = async (page) => { await page.keyboard.press('Escape'); await pa
       await pick('pay'); ok('Pay → Money quick add on Money in', await page.isVisible('#m-mnadd') && await page.evaluate(() => document.querySelector('input[name="mnAddDir"]:checked').value === 'in'));
       await closeAll(page);
       const prem = await page.evaluate(() => DAYMATE.Entitlements.has('budgeting'));
-      await pick('spend'); ok(`Spending → ${prem ? 'Add spending' : 'the Premium sheet (spending is Premium for now)'}`, prem ? await page.isVisible('#m-spend') : await page.isVisible('#m-premium'));
+      await pick('spend'); ok(`Spending → Add spending (${prem ? 'Premium' : 'free'}; 0.96.0 spec change: logging spending is free)`, await page.isVisible('#m-spend') && !(await page.isVisible('#m-premium')));
       await closeAll(page);
       await pick('chore'); ok('Chore → Household sheet (chore)', await page.isVisible('#m-household'));
       const kindOf = () => page.evaluate(() => { const m = document.getElementById('m-household'); const on = m.querySelector('[aria-checked="true"], input:checked, .is-on'); return (on && (on.dataset.kind || on.value || on.textContent)) || m.innerText.slice(0, 80); });

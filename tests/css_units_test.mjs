@@ -9,7 +9,11 @@ const SPACE = /^(padding|margin|gap|row-gap|column-gap|grid-gap|scroll-padding|s
 const SIZE = new Set(['width', 'height', 'min-width', 'min-height', 'max-width', 'max-height', 'top', 'right', 'bottom', 'left', 'inset', 'flex', 'flex-basis', 'grid-template-columns', 'grid-template-rows', 'grid-auto-rows', 'grid-auto-columns']);
 const FONT = new Set(['font-size', 'line-height', 'font']);
 function offenders(css) {
-  const masked = css.replace(/\/\*[\s\S]*?\*\//g, (m) => ' '.repeat(m.length)).replace(/@(media|supports|container)[^{]*/g, (m) => ' '.repeat(m.length));
+  // 0.96.0: blanking keeps line breaks, so the reported line numbers match the file. A block fenced with
+  // `/* css-units: fixed-px start — <why> */` … `/* css-units: fixed-px end */` is skipped on purpose (the 0.91.0 one-row header).
+  const blank = (m) => m.replace(/[^\n]/g, ' ');
+  const masked = css.replace(/\/\* css-units: fixed-px start[\s\S]*?\/\* css-units: fixed-px end \*\//g, blank)
+    .replace(/\/\*[\s\S]*?\*\//g, blank).replace(/@(media|supports|container)[^{]*/g, blank);
   const bad = []; const re = /(?<=[{;])\s*(-{0,2}[a-zA-Z][\w-]*)\s*:\s*([^;{}]*)/g; let m;
   while ((m = re.exec(masked))) {
     const prop = m[1].toLowerCase(); const k = FONT.has(prop) ? 'font' : SPACE.test(prop) ? 'space' : SIZE.has(prop) ? 'size' : '';
@@ -34,4 +38,7 @@ ok('the units are defined once in :root, all 1 by default', /--ui: 1; --ui-text:
 ok('no transform/zoom scaling of the whole app', !/(html|body|#app)\s*\{[^}]*(zoom|transform:\s*scale)/.test(root));
 // the checker itself catches a fixed size
 ok('checker spots a fixed px size', offenders('.x { padding: 12px; font-size: 14px; width: 30px; border: 1px solid; }').length === 3);
+ok('a fenced fixed-px block is skipped, and only that block', offenders('/* css-units: fixed-px start — test */\n.a { width: 30px; }\n/* css-units: fixed-px end */\n.b { width: 30px; }').length === 1);
+const fences = (root.match(/css-units: fixed-px start/g) || []).length;
+ok('fixed-px fences are paired and few (each one says why)', fences === (root.match(/css-units: fixed-px end/g) || []).length && fences <= 3 && /css-units: fixed-px start — \S/.test(root) === (fences > 0));
 console.log(`${pass}/${pass + fail} passed`); process.exit(fail ? 1 : 0);

@@ -113,9 +113,9 @@ const y = (page) => page.evaluate(() => Math.round(window.scrollY || (document.s
     await page.evaluate(() => DAYMATE.Account.set({ user: { id: 'u1', email: 'a@b.c' }, entitlement: { plan: 'free', status: 'none', currentPeriodEnd: null, source: '', willRenew: false } }));
     await go(page, '#/household/shopping');
     const paid = '#view-household #shoppingList .shop__paid';
-    ok('free: "Paid?" shows a Premium star', /★/.test(await page.textContent(paid)));
+    ok('free: "Paid?" has no Premium star (0.96.0: logging spending is free)', !/★/.test(await page.textContent(paid)));   // 0.96.0 (spec change)
     await page.click(`${paid} [data-action="mn-spend-shop"]`); await page.waitForTimeout(500);
-    ok('free: it opens the Premium sheet, nothing saved', await page.isVisible('#m-premium') && !(await page.evaluate(() => DAYMATE.Store.state.household.some((h) => h.kind === 'spend'))));
+    ok('free: it opens "What did you pay?", not the Premium sheet', !(await page.isVisible('#m-premium')) && /What did you pay/.test(await page.textContent('#mnSpTitle')) && await page.isVisible('#mnSpTitle'));   // 0.96.0 (spec change)
     ok('free: no page errors', !errors.length, errors.join(' | '));
     await ctx.close();
   }

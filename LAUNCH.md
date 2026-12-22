@@ -6,7 +6,7 @@ Tick these off before promoting the app beyond a small beta.
 - [x] Pick the name: Hivora, made by Haycock Labs (was Orvane, and DayMate before that)
 - [ ] Paste the Hivora wording into the Supabase Auth email templates (confirm sign-up, reset password, magic link, change email): Supabase dashboard → Authentication → Emails. The templates live there, not in this repo
 - [ ] Redeploy the edge functions (`assistant`, `send-test-notification`) so the AI and the test push say Hivora
-- [ ] Buy a domain (also needed for Resend and for AdSense), then follow **Moving to a custom domain** below
+- [x] Buy a domain: **hivora.uk** (Cloudflare, 22 Dec 2026, renews 22 Dec 2027). Now follow **Moving to a custom domain** below
 - [ ] Set up Resend (verify the domain, add SMTP in Supabase Auth, Hivora email templates for confirm / reset / magic link)
 - [ ] Switch the Gemini key to paid billing in AI Studio, add a ~£5/month budget alert (privacy page already says paid terms apply once this happens, then update the "Important" paragraph in `privacy.html`)
 - [ ] Test the whole money path on a fresh account: sign up, buy Premium with a real card, check it unlocks (and covers a connected partner), cancel, check it ends
@@ -23,6 +23,7 @@ Tick these off before promoting the app beyond a small beta.
 - Premium (£2.99): no ads, Budget, Plan my week, more AI messages and lookahead, more reminders, covers a connected partner
 
 ## Moving to a custom domain
+**Progress (22 Dec 2026):** hivora.uk is live as a second address. The Cloudflare Worker `orvane` (already building this repo on every merge to main) has hivora.uk as a custom domain, so both addresses always serve the same version. Supabase Redirect URLs include `https://hivora.uk/**` (Site URL still the GitHub address). Luke tested sign-in, data, Home Screen install and notifications on hivora.uk. Landing links now point at hivora.uk. **Still to do:** new testers use hivora.uk; later a "We've moved" screen on the old address only (2), then switch off GitHub Pages; RevenueCat/Stripe return URLs (6); Site URL → hivora.uk; Resend.
 A new domain is a new *origin* to the browser (today the app lives at `https://nextgenlabsuk.github.io/orvane/app/`). Nothing stored per origin comes across on its own:
 
 1. **Device storage.** Everything in localStorage stays behind: the `daymate:*` and `orvane:*` keys, including all data of people who use the app without an account, their theme, consent choices, background photo and the Supabase sign-in. Signed-in people only need to sign in again (their data syncs back); signed-out people would see an empty app.

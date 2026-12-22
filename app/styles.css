@@ -22,72 +22,72 @@
   --px: calc(1px * var(--ui)); --fpx: calc(var(--px) * var(--ui-text)); --spx: calc(var(--px) * var(--ui-space));
   /* Palette: Hivora navy and electric blue (vivid). Every value here is the "Hivora" theme in dark; look-logic.js builds the other themes. */
   /* 0.63.0 Hive accents (the three hexes of the icon): honey fill + text on it, and versions that stand out on the page (look-logic.js hiveTokens) */
-  --hive-navy: #0E1B4C; --hive-gold: #F5C249; --on-gold: #0E1B4C; --hive-gold-mark: #F5C249; --hive-cool: #4a86ff; --hive-iris: #7B6EF2;
-  --navy-950: #050925;
-  --navy-900: #060a2a;
-  --navy-850: #080d37;
-  --navy-800: #0a1043;
-  --navy-700: #0d165b;
+  --hive-navy: #202A2C; --hive-gold: #F2C14E; --on-gold: #24251F; --hive-gold-mark: #F2C14E; --hive-cool: #91B9AF; --hive-iris: #9B8ABF;
+  --navy-950: #111719;
+  --navy-900: #171D20;
+  --navy-850: #1D2527;
+  --navy-800: #222B2D;
+  --navy-700: #303B3B;
 
-  --blue: #4a86ff;
-  --blue-400: #a6c3ff;
-  --cyan: #4fd2ff;
-  --lavender: #c4a6ff;
-  --violet: #7a5cff;
-  --ice: #e8efff;
+  --blue: #F2C14E;
+  --blue-400: #F7D985;
+  --cyan: #91B9AF;
+  --lavender: #C5B6DC;
+  --violet: #9B8ABF;
+  --ice: #F4F1E8;
 
   /* Glass: translucent fill + hairline border + soft top highlight. Blur is used only on
      floating layers (nav, sheets, toasts), never on every card, so scrolling stays smooth. */
-  --card-a: rgba(130, 160, 255, 0.13);
-  --card-b: rgba(126, 150, 247, 0.065);
-  --line: rgba(180, 198, 255, 0.15);
-  --line-strong: rgba(180, 198, 255, 0.28);
-  --glass-hi: rgba(255, 255, 255, 0.16);
+  --card-a: rgba(255, 255, 255, 0.075);
+  --card-b: rgba(255, 255, 255, 0.035);
+  --line: rgba(236, 239, 229, 0.12);
+  --line-strong: rgba(236, 239, 229, 0.23);
+  --glass-hi: rgba(255, 255, 255, 0.09);
   --glass-blur: 24px;
 
-  --text: #ffffff;
-  --text-soft: #e0e8ff;
-  --accent-text: #8fb4ff;
-  --on-accent: #ffffff;
+  --text: #F4F1E8;
+  --text-soft: #D0D8D2;
+  --accent-text: #F2C14E;
+  --on-accent: #24251F;
   --ov: 255, 255, 255;               /* overlay tint: white on dark, navy on light */
-  --grad-accent: linear-gradient(145deg, #1764ff 0%, #6b54ff 100%);
-  --sel-bg: linear-gradient(145deg, rgba(23, 100, 255, 0.66), rgba(107, 84, 255, 0.46));
-  --toast-bg: rgba(18, 40, 128, 0.9);
-  --field-bg: rgba(var(--ov), 0.05);
-  --inset: rgba(5, 8, 33, 0.42);
-  --bar-bg: rgba(11, 22, 76, 0.7);
-  --sheet-bg: linear-gradient(180deg, rgba(19, 43, 137, 0.88) 0%, rgba(8, 13, 55, 0.95) 100%);
-  --page-bg: linear-gradient(180deg, #0d1d5c 0%, #060a2a 100%);
-  --pop-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
-  --muted: #b3c0e6;
-  --faint: #a0aed8;
+  --grad-accent: linear-gradient(145deg, #F2C14E 0%, #D99C32 100%);
+  --sel-bg: linear-gradient(145deg, rgba(242, 193, 78, 0.24), rgba(217, 156, 50, 0.16));
+  --toast-bg: rgba(29, 37, 39, 0.96);
+  --field-bg: rgba(255, 255, 255, 0.045);
+  --inset: rgba(17, 23, 25, 0.55);
+  --bar-bg: rgba(27, 35, 37, 0.82);
+  --sheet-bg: linear-gradient(180deg, rgba(42, 53, 54, 0.96), rgba(23, 29, 32, 0.98));
+  --page-bg: linear-gradient(165deg, #202A2C 0%, #171D20 55%, #111719 100%);
+  --pop-shadow: 0 20px 55px rgba(0, 0, 0, 0.42);
+  --muted: #AEBAB4;
+  --faint: #9AA7A0;
 
-  --blue-rgb: 74, 134, 255;          /* the accent as r, g, b so translucent tints follow the chosen theme */
-  --blue2-rgb: 107, 84, 255;
-  --ov-1: #1252e6; --ov-2: #3f3fee; --ov-3: #6a2ee6;   /* the big Today card */
-  --ring-1: #91b6ff;
+  --blue-rgb: 242, 193, 78;          /* the accent as r, g, b so translucent tints follow the chosen theme */
+  --blue2-rgb: 145, 185, 175;
+  --ov-1: #39443D; --ov-2: #495044; --ov-3: #665039;   /* the big Today card */
+  --ring-1: #F2C14E;
   --chip-on-bg: var(--grad-accent);
   --chip-on-text: #ffffff;
-  --glow-1: rgba(74, 134, 255, 0.34); --glow-2: rgba(79, 210, 255, 0.14); --glow-3: rgba(135, 74, 255, 0.24); --glow-4: rgba(151, 185, 255, 0.1);
+  --glow-1: rgba(242, 193, 78, 0.13); --glow-2: rgba(145, 185, 175, 0.09); --glow-3: rgba(155, 138, 191, 0.08); --glow-4: rgba(255, 255, 255, 0.035);
   --scene: none; --scene-scrim: transparent;
 
-  --high: #ff6b86;
-  --med: #ffb54d;
-  --low: #4fd6a0;
+  --high: #FF8F82;
+  --med: #E9B65D;
+  --low: #7FD0A8;
 
-  --gold-1: #ffd98a;
-  --gold-text: #ffd98a;
-  --green-text: #7ff0c3;
-  --gold-2: #ff9f5c;
+  --gold-1: #F7D985;
+  --gold-text: #F2C14E;
+  --green-text: #7FD0A8;
+  --gold-2: #D99C62;
 
   /* Shape, depth, spacing, type */
-  --r-xl: 30px;
-  --r-lg: 24px;
-  --r-md: 18px;
-  --r-sm: 12px;
+  --r-xl: 26px;
+  --r-lg: 20px;
+  --r-md: 15px;
+  --r-sm: 11px;
 
-  --shadow-card: 0 14px 34px -18px rgba(0, 0, 0, 0.6), inset 0 1px 0 var(--glass-hi);
-  --shadow-soft: 0 8px 20px -14px rgba(0, 0, 0, 0.55), inset 0 1px 0 var(--glass-hi);
+  --shadow-card: 0 14px 34px -18px rgba(0, 0, 0, 0.48), inset 0 1px 0 var(--glass-hi);
+  --shadow-soft: 0 8px 22px -14px rgba(0, 0, 0, 0.38), inset 0 1px 0 var(--glass-hi);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   --sp-1: calc(4 * var(--spx)); --sp-2: calc(8 * var(--spx)); --sp-3: calc(12 * var(--spx)); --sp-4: calc(16 * var(--spx)); --sp-5: calc(20 * var(--spx)); --sp-6: calc(28 * var(--spx));
@@ -1346,31 +1346,31 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
    (the day overview, hero cards, quick actions) re-declare the dark tokens for their children. */
 :root[data-theme="light"] {
   color-scheme: light;
-  --navy-950: #d6e3ff; --navy-900: #eaf1ff; --navy-850: #ffffff; --navy-800: #ffffff; --navy-700: #d6e3ff;
-  --hive-gold-mark: #a67809; --hive-cool: #2458f0; --hive-iris: #6a5ce8;
-  --card-a: rgba(255, 255, 255, 0.8); --card-b: rgba(255, 255, 255, 0.56);
-  --line: rgba(10, 21, 64, 0.12); --line-strong: rgba(10, 21, 64, 0.22);
-  --glass-hi: rgba(255, 255, 255, 0.95);
-  --text: #0a1540; --text-soft: #2c3a66; --accent-text: #1a51ef; --on-accent: #ffffff;
-  --muted: #4c5880; --faint: #535f88;
-  --ov: 10, 21, 64;
-  --blue: #2f6bff; --blue-rgb: 47, 107, 255; --blue2-rgb: 107, 84, 255;
-  --blue-400: #3767f1; --cyan: #1aa6f0; --violet: #5b3cf0;
-  --grad-accent: linear-gradient(145deg, #2458f0 0%, #5b3cf0 100%);
-  --sel-bg: linear-gradient(145deg, #2458f0, #5b3cf0);
-  --toast-bg: rgba(9, 18, 55, 0.92);
-  --inset: rgba(10, 21, 64, 0.06);
-  --bar-bg: rgba(255, 255, 255, 0.74);
-  --sheet-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.93) 0%, rgba(243, 247, 255, 0.97) 100%);
-  --page-bg: linear-gradient(165deg, #eaf1ff 0%, #e0eaff 50%, #d6e3ff 100%);
-  --shadow-card: 0 14px 32px -18px rgba(10, 21, 64, 0.32), inset 0 1px 0 var(--glass-hi);
-  --shadow-soft: 0 8px 18px -14px rgba(10, 21, 64, 0.3), inset 0 1px 0 var(--glass-hi);
-  --pop-shadow: 0 18px 50px rgba(10, 21, 64, 0.22);
-  --high: #c42f55; --med: #a86408; --low: #17805a; --gold-text: #8a5200; --green-text: #0b6e4c;
+  --navy-950: #E8E5DC; --navy-900: #F3F0E8; --navy-850: #FFFDF8; --navy-800: #F9F6EF; --navy-700: #DEDCD2;
+  --hive-gold-mark: #9A690F; --hive-cool: #276C60; --hive-iris: #75658F;
+  --card-a: rgba(255, 253, 248, 0.88); --card-b: rgba(255, 253, 248, 0.66);
+  --line: rgba(32, 40, 37, 0.11); --line-strong: rgba(32, 40, 37, 0.21);
+  --glass-hi: rgba(255, 255, 255, 0.85);
+  --text: #202825; --text-soft: #414D47; --accent-text: #805400; --on-accent: #202825;
+  --muted: #53615A; --faint: #59665F;
+  --ov: 32, 40, 37;
+  --blue: #875800; --blue-rgb: 135, 88, 0; --blue2-rgb: 84, 122, 104;
+  --blue-400: #805400; --cyan: #276C60; --violet: #655080;
+  --grad-accent: linear-gradient(145deg, #D69A22 0%, #B77A16 100%);
+  --sel-bg: linear-gradient(145deg, #D69A22, #B77A16);
+  --toast-bg: rgba(32, 40, 37, 0.96);
+  --inset: rgba(32, 40, 37, 0.06);
+  --bar-bg: rgba(255, 253, 248, 0.88);
+  --sheet-bg: linear-gradient(180deg, #FFFDF8 0%, #F3F0E8 100%);
+  --page-bg: linear-gradient(165deg, #F7F4EC 0%, #F3F0E8 60%, #EAE7DE 100%);
+  --shadow-card: 0 14px 32px -18px rgba(32, 40, 37, 0.20), inset 0 1px 0 var(--glass-hi);
+  --shadow-soft: 0 8px 18px -14px rgba(32, 40, 37, 0.17), inset 0 1px 0 var(--glass-hi);
+  --pop-shadow: 0 18px 48px rgba(32, 40, 37, 0.13);
+  --high: #A52E2A; --med: #895000; --low: #176B4A; --gold-text: #805400; --green-text: #176B4A;
 }
 :root[data-theme="light"] html, :root[data-theme="light"] body { background: var(--page-bg); }
-:root[data-theme="light"] { --glow-1: rgba(47, 107, 255, 0.22); --glow-2: rgba(26, 190, 240, 0.14); --glow-3: rgba(120, 70, 240, 0.18); --glow-4: transparent; }
-:root[data-theme="light"] .nav, :root[data-theme="light"] .sheet { box-shadow: 0 18px 40px -18px rgba(10, 21, 64, 0.3), inset 0 1px 0 var(--glass-hi); }
+:root[data-theme="light"] { --glow-1: rgba(135, 88, 0, 0.075); --glow-2: rgba(84, 122, 104, 0.075); --glow-3: rgba(117, 101, 143, 0.045); --glow-4: transparent; }
+:root[data-theme="light"] .nav, :root[data-theme="light"] .sheet { box-shadow: 0 18px 40px -18px rgba(32, 40, 37, 0.16), inset 0 1px 0 var(--glass-hi); }
 :root[data-theme="light"] .nav__item { color: var(--muted); }
 :root[data-theme="light"] .nav__item[aria-current="page"] { color: var(--text); }
 :root[data-theme="light"] .nav__item[aria-current="page"] { background: linear-gradient(160deg, rgba(var(--blue-rgb), 0.18), rgba(var(--blue2-rgb), 0.12)); box-shadow: inset 0 0 0 1px rgba(var(--blue-rgb), 0.3), inset 0 1px 0 var(--glass-hi); }
@@ -1386,7 +1386,7 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 /* Selected chips/tabs: a solid blue with white text reads clearly on light surfaces */
 :root[data-theme="light"] .filter__btn[aria-selected="true"], :root[data-theme="light"] .pl-mode.is-on, :root[data-theme="light"] .pl-cats .chip.is-on,
 :root[data-theme="light"] .tabs__btn[aria-selected="true"] { background: var(--sel-bg); color: #fff; border-color: transparent; box-shadow: 0 8px 16px -8px rgba(var(--blue-rgb), 0.7); }
-:root[data-theme="light"] .wordmark { background: linear-gradient(90deg, #0a1540, #2f6bff); -webkit-background-clip: text; background-clip: text; }
+:root[data-theme="light"] .wordmark { background: linear-gradient(90deg, #202825, #875800); -webkit-background-clip: text; background-clip: text; }
 :root[data-theme="light"] .card { box-shadow: var(--shadow-card); }
 
 :root[data-theme="light"] .seg__opt--low input:checked + span,

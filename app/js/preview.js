@@ -2,10 +2,13 @@
    Hivora — Preview looks (0.87.0). Admin-only switch (Settings › Admin) for trying a new look on your own
    device before it goes to everyone. Per device (localStorage), nothing synced, nothing for other users.
    The look's styles live in their own file and only load while the switch is on.
-   A pre-paint copy of applyPreview() sits in index.html so the page doesn't flash.
+   A pre-paint copy of applyPreview() sits in index.html so the page doesn't flash (its id list must match PREVIEWS).
    ========================================================================== */
 export const PREVIEW_KEY = 'hivora:preview';
-export const PREVIEWS = { ledger: { name: 'Ledger', css: 'preview-ledger.css', note: 'Soft cream look with pastel tiles and a half-circle spending gauge. Light mode only for now.' } };
+export const PREVIEWS = {
+  bold: { name: 'Bold', css: 'preview-bold.css', note: 'Colour-coded tiles for each area, chunky numbers and tidier Money and Planner pages. Light and dark.' },   // 0.95.0
+  ledger: { name: 'Ledger', css: 'preview-ledger.css', note: 'Soft cream look with pastel tiles and a half-circle spending gauge. Light mode only.', lightOnly: true },
+};
 
 export function previewId() {
   try { const v = localStorage.getItem(PREVIEW_KEY); return v && PREVIEWS[v] ? v : ''; } catch (_) { return ''; }

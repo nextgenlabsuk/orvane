@@ -55,6 +55,12 @@ function startAnalytics() {
   sendPageView();
 }
 
+/** 0.94.0 setup: the choice made in the first-run setup. Same effect as the banner's buttons. */
+let afterChoice = () => {};
+export const analyticsAvailable = () => Boolean(measurementId());
+export const analyticsChoice = () => (state ? state.analytics : null);
+export function setAnalytics(on) { write(!!on); if (on) startAnalytics(); else stopAnalytics(); afterChoice(); }
+
 function stopAnalytics() {
   const id = measurementId();
   if (id) window[`ga-disable-${id}`] = true;
@@ -73,6 +79,7 @@ export function initConsent(DM) {
   function apply() { if (state && state.analytics) startAnalytics(); else stopAnalytics(); }
 
   function hideBanner() { const b = $('#consentBanner'); if (b) b.remove(); }
+  afterChoice = hideBanner;
 
   function showBanner() {
     if (!available || state || $('#consentBanner')) return;
@@ -141,6 +148,6 @@ export function initConsent(DM) {
   const t0 = Date.now();
   const wait = setInterval(() => {
     if (state || !available) { clearInterval(wait); return; }
-    if (Date.now() - t0 > 1800 && !document.querySelector('.modal.is-open')) { clearInterval(wait); showBanner(); }
+    if (Date.now() - t0 > 1800 && !document.querySelector('.modal.is-open, #setup')) { clearInterval(wait); showBanner(); }
   }, 700);
 }

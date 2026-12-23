@@ -44,7 +44,7 @@
   const APP = {
     name: 'Hivora',
     tagline: 'Your Life, Better Organised.',
-    version: '0.97.0',
+    version: '0.98.0',
     stage: 3,
     storageKey: 'daymate:v1',          // anonymous / signed-out data (unchanged from Part 1)
     userKeyPrefix: 'daymate:u:',       // per-user cache once signed in
@@ -1280,7 +1280,7 @@
             ${overdue ? `<span class="meta meta--overdue">Overdue · ${esc(dayLabel(t.date, today))}</span>` : ''}
           </span>
         </button>
-        <button type="button" class="icon-btn icon-btn--danger" data-action="delete-task" aria-label="Delete task: ${esc(t.title)}">${icon('trash')}</button>
+        ${t.completed ? '' : `<span class="nudge-slot" data-nkind="task" data-nid="${esc(t.id)}" data-style="icon" hidden></span>`}<button type="button" class="icon-btn icon-btn--danger" data-action="delete-task" aria-label="Delete task: ${esc(t.title)}">${icon('trash')}</button>
       </li>`;
   }
 
@@ -1719,6 +1719,7 @@
     ui.presetDate = '';
     $('#taskTime').value = t ? t.time : '';
     $('#taskDelete').hidden = !t;
+    window.dispatchEvent(new CustomEvent('hivora:task-sheet', { detail: { id: t ? t.id : '' } }));   // 0.98.0 Send to partner (js/nudge.js)
     Modal.open('m-task', { focus: t ? null : '#taskTitle' });
   }
 

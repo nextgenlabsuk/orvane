@@ -74,6 +74,12 @@ begin
   perform set_config('role', 'authenticated', true); perform set_config('request.jwt.claim.sub', A::text, true);
   perform t_ok('limit: sending works again 24 hours later', (public.nudge_send('shopping', 'i32', 'Item 32', '', 'grab', '')->>'ok')::boolean);
 
+  -- 037: tasks and chores
+  perform set_config('role', 'postgres', true); delete from public.nudges where from_user = A; perform set_config('role', 'authenticated', true); perform set_config('request.jwt.claim.sub', A::text, true);
+  perform t_ok('037: a task nudge works', (public.nudge_send('task', 't-1', 'Book the MOT', 'Today', 'help', '')->>'ok')::boolean);
+  perform t_ok('037: a chore nudge works', (public.nudge_send('chore', 'c-1', 'Bins out', '', 'turn', '')->>'ok')::boolean);
+  perform t_ok('037: a shopping preset on a chore is refused', (public.nudge_send('chore', 'c-1', 'Bins out', '', 'grab', '')->>'error') = 'bad_input');
+  perform t_ok('037: an unknown kind is refused', (public.nudge_send('meal', 'm', 'Tea', '', 'do', '')->>'error') = 'bad_input');
   -- Signed out
   perform set_config('request.jwt.claim.sub', '', true);
   perform t_ok('signed out: refused', (public.nudge_send('shopping', 'i', 'Milk', '', 'grab', '')->>'error') = 'signed_out');

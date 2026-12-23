@@ -17,13 +17,27 @@ export const PRESETS = {
     { id: 'late', label: 'I’ll be late' },
     { id: 'fyi', label: 'Just so you know', info: true },
   ],
+  // 0.98.0 (migration 037)
+  task: [
+    { id: 'do', label: 'Can you do this one?' },
+    { id: 'forget', label: 'Don’t forget' },
+    { id: 'help', label: 'Can you help me with this?' },
+    { id: 'fyi', label: 'Just so you know', info: true },
+  ],
+  chore: [
+    { id: 'do', label: 'Can you do this one?' },
+    { id: 'turn', label: 'It’s your turn' },
+    { id: 'did', label: 'I’ve done it', info: true },
+  ],
 };
+export const KINDS = Object.keys(PRESETS);
+export const KIND_ICON = { shopping: 'basket', reminder: 'calendar', task: 'list', chore: 'home' };
 export const NOTE_MAX = 140;
 export const DAILY_LIMIT = 30;
-const ALL = [...PRESETS.shopping, ...PRESETS.reminder];
+const ALL = [...PRESETS.shopping, ...PRESETS.reminder, ...PRESETS.task, ...PRESETS.chore];
 export const msgLabel = (id) => (ALL.find((p) => p.id === id) || {}).label || 'From your partner';
 export const isInfo = (id) => !!(ALL.find((p) => p.id === id) || {}).info;
-export const defaultMsg = (kind) => (kind === 'shopping' ? 'grab' : 'forget');
+export const defaultMsg = (kind) => ({ shopping: 'grab', reminder: 'forget', task: 'do', chore: 'do' })[kind] || 'forget';
 export const firstName = (s) => String(s || '').trim().split(/\s+/)[0] || 'your partner';
 const DAY = 864e5;
 

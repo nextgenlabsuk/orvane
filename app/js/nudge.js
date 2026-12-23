@@ -8,7 +8,7 @@
    Nothing shows unless signed in, connected to a partner, and the database has 036.
    ========================================================================== */
 import { session } from './session.js';
-import { PRESETS, NOTE_MAX, msgLabel, isInfo, defaultMsg, firstName, ago, sentFor, senderLine, inbox, pushBody, cleanNote } from './nudge-logic.js';
+import { PRESETS, KIND_ICON, NOTE_MAX, msgLabel, isInfo, defaultMsg, firstName, ago, sentFor, senderLine, inbox, pushBody, cleanNote } from './nudge-logic.js';
 
 const st = { list: [], ok: false, me: '', partner: '', partnerId: '', circleId: '', dismissed: [], DM: null, busy: false };
 const KEEP = 'hivora:nudgeDismissed';
@@ -60,9 +60,17 @@ export function initNudges(DM) {
   const push = (id) => { try { client().functions.invoke('send-nudge', { body: { id } }).catch(() => {}); } catch (_) { /* push is a bonus */ } };
 
   /* ---------- the send sheet ---------- */
-  function itemOf(kind, id) { return kind === 'shopping' ? Store.get('shopping', id) : Store.get('reminders', id); }
+  function itemOf(kind, id) {
+    if (kind === 'shopping') return Store.get('shopping', id);
+    if (kind === 'task') return Store.get('tasks', id);
+    if (kind === 'chore') { const h = Store.get('household', id); return h && h.kind === 'chore' ? h : null; }
+    return Store.get('reminders', id);
+  }
+  const titleOf = (kind, it) => (kind === 'shopping' ? it.name : it.title) || '';
   function detailOf(kind, it) {
     if (kind === 'shopping') return 'On your shared shopping list';
+    if (kind === 'chore') return 'Household chore';
+    if (kind === 'task' && !it.date) return 'Task';
     const t = it.time ? ` · ${fmtTime(it.time)}` : '';
     return `${dayLabel(it.date)}${t}${it.location ? ` · ${it.location}` : ''}`.slice(0, 120);
   }
@@ -73,11 +81,11 @@ export function initNudges(DM) {
     if (!whoNow() || !st.ok) return;
     const it = itemOf(kind, id); if (!it) return;
     sheet = { kind, id, msg: defaultMsg(kind) };
-    const p = firstName(st.partner); const title = kind === 'shopping' ? it.name : it.title;
+    const p = firstName(st.partner); const title = titleOf(kind, it);
     $('#nudgeTitle').textContent = `Send to ${p}`;
-    $('#nudgeItem').innerHTML = `<span class="nudge-item__ic nudge-item__ic--${kind}" aria-hidden="true">${icon(kind === 'shopping' ? 'basket' : 'calendar')}</span><span class="nudge-item__txt"><b>${esc(title)}</b><small>${esc(detailOf(kind, it))}</small></span>`;
+    $('#nudgeItem').innerHTML = `<span class="nudge-item__ic nudge-item__ic--${kind}" aria-hidden="true">${icon(KIND_ICON[kind])}</span><span class="nudge-item__txt"><b>${esc(title)}</b><small>${esc(detailOf(kind, it))}</small></span>`;
     drawPresets();
-    const note = $('#nudgeNote'); note.value = ''; note.maxLength = NOTE_MAX; note.placeholder = kind === 'shopping' ? 'e.g. the Ocean Spray one' : 'e.g. doors open 1:30';
+    const note = $('#nudgeNote'); note.value = ''; note.maxLength = NOTE_MAX; note.placeholder = { shopping: 'e.g. the Ocean Spray one', reminder: 'e.g. doors open 1:30', task: 'e.g. before Friday', chore: 'e.g. it’s recycling week' }[kind];
     // "Put it on Sonya's calendar too" only for an appointment/reminder that isn't shared yet and can be
     const canShare = kind === 'reminder' && !sharedNow(it) && !!(Account.circle && Account.circle.eventsBills) && !(it.ownerId && it.ownerId !== st.me);
     $('#nudgeShareRow').hidden = !canShare; $('#nudgeShare').checked = canShare;
@@ -100,9 +108,9 @@ export function initNudges(DM) {
         Store.update('reminders', it.id, { circleId: st.circleId });     // same as ticking "Share with your partner"
         try { await (session.sync && session.sync.sync ? session.sync.sync() : null); } catch (_) { /* it syncs later */ }
       }
-      const title = sheet.kind === 'shopping' ? it.name : it.title;
+      const title = titleOf(sheet.kind, it);
       const { data, error } = await client().rpc('nudge_send', { p_kind: sheet.kind, p_item_id: String(it.id), p_item_title: String(title).slice(0, 80),
-        p_item_detail: sheet.kind === 'shopping' ? '' : detailOf('reminder', it), p_msg: sheet.msg, p_note: cleanNote($('#nudgeNote').value) });
+        p_item_detail: sheet.kind === 'shopping' ? '' : detailOf(sheet.kind, it), p_msg: sheet.msg, p_note: cleanNote($('#nudgeNote').value) });
       if (error || !data || !data.ok) {
         const why = (data && data.error) || '';
         $('#nudgeError').textContent = why === 'limit' ? 'That’s a lot of messages today. You can send more tomorrow.'
@@ -120,7 +128,7 @@ export function initNudges(DM) {
   function card(n, compact = false) {
     const from = firstName(st.partner);
     const info = isInfo(n.msg);
-    const it = n.kind === 'shopping' ? Store.get('shopping', n.item_id) : Store.get('reminders', n.item_id);
+    const it = itemOf(n.kind, n.item_id);
     const answers = info ? `<button type="button" class="btn btn--primary btn--sm" data-action="nudge-answer" data-id="${esc(n.id)}" data-answer="ok">${icon('check')}OK</button>`
       : `<button type="button" class="btn btn--primary btn--sm" data-action="nudge-answer" data-id="${esc(n.id)}" data-answer="on_it">${icon('check')}On it</button>
          <button type="button" class="btn btn--ghost btn--sm" data-action="nudge-answer" data-id="${esc(n.id)}" data-answer="got_it">Got it already</button>
@@ -129,8 +137,8 @@ export function initNudges(DM) {
       <header class="nudge-card__head"><span class="nudge-card__av" aria-hidden="true">${esc(from.charAt(0).toUpperCase())}</span><b>${esc(from)}</b><small>${esc(ago(n.created_at))}</small>
         <button type="button" class="icon-btn nudge-card__x" data-action="nudge-dismiss" data-id="${esc(n.id)}" aria-label="Dismiss">${icon('x')}</button></header>
       <p class="nudge-card__msg">${esc(msgLabel(n.msg))}</p>
-      <div class="nudge-item"><span class="nudge-item__ic nudge-item__ic--${n.kind}" aria-hidden="true">${icon(n.kind === 'shopping' ? 'basket' : 'calendar')}</span>
-        <span class="nudge-item__txt"><b>${esc(n.item_title)}</b><small>${esc(n.note ? `“${n.note}”` : (n.item_detail || (n.kind === 'shopping' ? (it ? 'On your shared shopping list' : 'Shopping') : '')))}</small></span></div>
+      <div class="nudge-item"><span class="nudge-item__ic nudge-item__ic--${n.kind}" aria-hidden="true">${icon(KIND_ICON[n.kind] || 'bell')}</span>
+        <span class="nudge-item__txt"><b>${esc(n.item_title)}</b><small>${esc(n.note ? `“${n.note}”` : (n.item_detail || (n.kind === 'shopping' ? (it ? 'On your shared shopping list' : 'Shopping') : n.kind === 'chore' ? 'Household chore' : '')))}</small></span></div>
       <div class="nudge-card__btns">${answers}</div>
     </article>`;
   }
@@ -179,15 +187,51 @@ export function initNudges(DM) {
     line.hidden = !n; line.textContent = n ? senderLine(n, st.partner) : '';
   });
 
+  /* ---------- the task sheet (0.98.0) ---------- */
+  window.addEventListener('hivora:task-sheet', (e) => {
+    const b = $('#taskNudge'), line = $('#taskNudgeLine'); if (!b) return;
+    const id = e.detail && e.detail.id; const t = id ? Store.get('tasks', id) : null;
+    const show = !!(t && st.ok && whoNow() && !t.completed);
+    b.hidden = !show; b.dataset.id = id || '';
+    $('#taskNudgeLabel').textContent = `Send to ${firstName(st.partner)}`;
+    const n = show ? sentFor(st.list, 'task', id, st.me) : null;
+    line.hidden = !n; line.textContent = n ? senderLine(n, st.partner) : '';
+  });
+
+  /* ---------- send buttons in rows (0.98.0): Planner, Tasks, Chores, the notification list ----------
+     Rows hold <span class="nudge-slot" data-nkind data-nid data-style="pill|icon">; filled here on every render. A pill
+     goes into the row's Call / Details strip when it has one. The pill shows the answer once there is one. */
+  function slotDone(kind, it) { return !it || (kind === 'task' ? it.completed : kind === 'chore' ? false : kind === 'shopping' ? it.checked : (it.done || it.kind === 'bill')); }
+  function fillSlots() {
+    document.querySelectorAll('.nudge-slot').forEach((slot) => {
+      const kind = slot.dataset.nkind, id = slot.dataset.nid, it = itemOf(kind, id);
+      if (!st.ok || slotDone(kind, it)) { slot.innerHTML = ''; slot.hidden = true; return; }
+      const p = firstName(st.partner), n = sentFor(st.list, kind, id, st.me), label = `Send ${titleOf(kind, it)} to ${p}`;
+      slot.hidden = false;
+      if (slot.dataset.style === 'icon') {
+        slot.innerHTML = `<button type="button" class="icon-btn nudge-btn${n ? ' is-sent' : ''}" data-action="nudge-open" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-label="${esc(label)}${n ? `. ${esc(senderLine(n, st.partner))}` : ''}">${icon('send')}</button>`;
+        return;
+      }
+      const pill = `<button type="button" class="mapbtn nudge-pillbtn${n ? ' is-sent' : ''}" data-action="nudge-open" data-kind="${esc(kind)}" data-id="${esc(id)}" aria-label="${esc(label)}">${icon('send')} ${esc(n ? senderLine(n, st.partner) : p)}</button>`;
+      const row = slot.closest('li'); const strip = row && [...row.children].find((c) => c.classList && c.classList.contains('appt-actions') && !c.classList.contains('nudge-acts'));
+      if (strip) { strip.querySelectorAll('.nudge-pillbtn').forEach((x) => x.remove()); strip.insertAdjacentHTML('beforeend', pill); slot.innerHTML = ''; slot.hidden = true; slot.dataset.moved = '1'; }
+      else slot.innerHTML = `<div class="appt-actions nudge-acts">${pill}</div>`;
+    });
+  }
+
   DM.registerActions({
     'nudge-open': (el) => { const id = el.dataset.id || (el.closest('[data-id]') || {}).dataset?.id; openSheet(el.dataset.kind || 'shopping', id); },
     'nudge-open-reminder': (el) => { const id = el.dataset.id; Modal.close('m-reminder'); setTimeout(() => openSheet('reminder', id), 280); },
+    'nudge-open-task': (el) => { const id = el.dataset.id; Modal.close('m-task'); setTimeout(() => openSheet('task', id), 280); },
     'nudge-msg': (el) => { sheet.msg = el.dataset.msg; drawPresets(); const b = $(`#nudgePresets [data-msg="${sheet.msg}"]`); if (b) b.focus(); },
     'nudge-send': () => send(),
     'nudge-answer': (el) => answer(el.dataset.id, el.dataset.answer),
     'nudge-dismiss': (el) => dismiss(el.dataset.id),
   });
-  DM.onRender(() => { drawInbox(); drawBell(); });
+  DM.onRender(() => { drawInbox(); drawBell(); fillSlots(); });
+  // Some lists (Planner, Household, the notification centre) redraw on their own: fill new slots as they appear
+  new MutationObserver(() => { if (document.querySelector('.nudge-slot:not([data-filled])')) { document.querySelectorAll('.nudge-slot:not([data-filled])').forEach((x) => { x.dataset.filled = '1'; }); fillSlots(); } })
+    .observe(document.body, { childList: true, subtree: true });
 
   // When to fetch: now, every minute while on screen, when Hivora comes back, and when a nudge push lands
   const tick = () => { if (document.visibilityState === 'visible') fetchNow(); };

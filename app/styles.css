@@ -3696,3 +3696,14 @@ html.su-open, html.su-open body { overflow: hidden; }
 #m-nudge .sheet__actions { flex-wrap: wrap; }
 .shop__main:has(.nudge-line) { flex-wrap: wrap; row-gap: 0; }
 .shop__main .nudge-line { flex-basis: 100%; order: 9; text-align: left; }
+
+/* 0.98.0 Send to partner from rows: Planner (pill in the Call / Details strip), Tasks, Chores, notifications (icon) */
+.nudge-slot { display: contents; }
+.nudge-slot[hidden] { display: none; }
+.nudge-pillbtn { gap: calc(6 * var(--spx)); color: var(--accent-text); }
+.nudge-pillbtn .icon { width: calc(15 * var(--px)); height: calc(15 * var(--px)); }
+.nudge-pillbtn.is-sent { background: rgba(var(--blue-rgb), 0.14); border-color: rgba(var(--blue-rgb), 0.35); }
+.nudge-item__ic--task { color: #047857; background: rgba(16, 185, 129, 0.16); }
+.nudge-item__ic--chore { color: #7C3AED; background: rgba(124, 58, 237, 0.14); }
+:root[data-theme="dark"] .nudge-item__ic--task { color: #6EE7B7; }
+:root[data-theme="dark"] .nudge-item__ic--chore { color: #C4B5FD; }

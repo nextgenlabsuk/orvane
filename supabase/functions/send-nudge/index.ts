@@ -19,7 +19,9 @@ const json = (b: unknown, status = 200) =>
 const MSG: Record<string, string> = {
   grab: "Can you grab this?", out: "We've run out", passing: "Get it if you're passing", have: "I've got it, don't worry",
   forget: "Don't forget", do: "Can you do this one?", late: "I'll be late", fyi: "Just so you know",
+  help: "Can you help me with this?", turn: "It's your turn", did: "I've done it",   // 037: tasks and chores
 };
+const AREA: Record<string, string> = { shopping: "Shopping", reminder: "Calendar", task: "Tasks", chore: "Chores" };
 const ANSWER: Record<string, string> = { on_it: "'s on it", got_it: " got it", cant: " can't today" };
 const firstName = (s: string) => (s || "").trim().split(/\s+/)[0] || "Your partner";
 
@@ -59,7 +61,7 @@ Deno.serve(async (req) => {
     // A new nudge → the partner
     to = n.to_user;
     const who = await nameOf(me);
-    const title = `${who} · ${n.kind === "shopping" ? "Shopping" : "Calendar"}`;
+    const title = `${who} · ${AREA[n.kind] ?? "Hivora"}`;
     const text = `${MSG[n.msg] ?? "From your partner"} ${n.item_title}${n.note ? ` · ${n.note}` : ""}`;
     payload = JSON.stringify({ title, body: text.slice(0, 220), tag: `nudge-${n.id}`, url: "./#/home", type: "nudge", nudgeId: n.id });
   } else if (me === n.to_user && n.answer && ANSWER[n.answer]) {

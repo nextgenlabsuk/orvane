@@ -128,6 +128,7 @@ export function initPlanner(DM) {
         </button>
         ${icon('chevron', 'pl-chev')}
         ${r.type === 'event' ? locHtml(it.location) + DM.helpers.apptHtml(it) : ''}
+        ${!r.projected && !r.done && r.type !== 'bill' ? `<span class="nudge-slot" data-nkind="${r.type === 'task' ? 'task' : 'reminder'}" data-nid="${esc(it.id)}" data-style="pill" hidden></span>` : ''}
       </li>`;
   }
 

@@ -89,6 +89,7 @@ export function initNotifications(DM) {
           <span class="note__text"><strong>${esc(n.title)}</strong>${n.body ? `<small>${esc(n.body)}</small>` : ''}<em>${esc(meta.label)} · ${esc(label)}${n.dismissedAt ? ' · Dismissed' : ''}</em></span>
           ${n.readAt ? '' : '<i class="note__dot" aria-hidden="true"></i>'}
         </button>
+        ${!inHistory && n.sourceId && n.sourceType ? `<span class="nudge-slot" data-nkind="${n.sourceType === 'task' ? 'task' : 'reminder'}" data-nid="${esc(n.sourceId)}" data-style="icon" hidden></span>` : ''}
         ${inHistory ? '' : `<button type="button" class="icon-btn" data-action="dismiss-notification" aria-label="Dismiss: ${esc(n.title)}">${icon('x')}</button>`}
       </li>`;
   }

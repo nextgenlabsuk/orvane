@@ -121,9 +121,9 @@ window.makeFakeBackend = () => {
         const mc = circles.members.find((m) => m.uid === uid); const other = mc && circles.members.find((m) => m.cid === mc.cid && m.uid !== uid);
         if (name === 'nudge_send') {
           if (!other) return { data: { ok: false, error: 'no_partner' }, error: null };
-          const okMsg = args.p_kind === 'shopping' ? ['grab', 'out', 'passing', 'have'] : ['forget', 'do', 'late', 'fyi'];
+          const okMsg = { shopping: ['grab', 'out', 'passing', 'have'], reminder: ['forget', 'do', 'late', 'fyi'], task: ['do', 'forget', 'help', 'fyi'], chore: ['do', 'turn', 'did'] }[args.p_kind] || [];   // 037
           const t = String(args.p_item_title || '').replace(/\s+/g, ' ').trim();
-          if (!['shopping', 'reminder'].includes(args.p_kind) || !okMsg.includes(args.p_msg) || !t || !args.p_item_id) return { data: { ok: false, error: 'bad_input' }, error: null };
+          if ((be.nudgeKinds || ['shopping', 'reminder', 'task', 'chore']).indexOf(args.p_kind) < 0 || !okMsg.includes(args.p_msg) || !t || !args.p_item_id) return { data: { ok: false, error: 'bad_input' }, error: null };
           const day = Date.now() - 864e5;
           if (be.nudges.filter((n) => n.from_user === uid && Date.parse(n.created_at) > day).length >= (be.nudgeLimit || 30)) return { data: { ok: false, error: 'limit' }, error: null };
           const id = 'nnnnnnnn-0000-4000-8000-' + String(++circles.seq).padStart(12, '0');

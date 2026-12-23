@@ -51,6 +51,7 @@ export function initHousehold(DM) {
         ${meta ? `<span class="hh-row__meta">${esc(meta)}</span>` : ''}
       </button>
       ${label ? `<span class="hh-badge hh-badge--${st.state}">${esc(label)}</span>` : ''}
+      ${st.state === 'done' ? '' : `<span class="nudge-slot" data-nkind="chore" data-nid="${esc(c.id)}" data-style="icon" hidden></span>`}
     </li>`;
   }
   function dateRow(d, today) {

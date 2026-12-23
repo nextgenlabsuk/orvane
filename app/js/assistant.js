@@ -53,7 +53,7 @@ export function initAssistant(DM) {
   const { $, esc, icon, plural, todayStr, parseDate, isValidDate, isValidTime, cleanText, safeLS, nowISO } = helpers(DM);
   const ui = {
     mode: 'loading', consent: null, convId: '', messages: [], busy: false, history: null, showHistory: false, skipped: new Set(), memDone: new Set(),
-    userId: '', used: null, limit: null, plan: 'free', resetsAt: '', error: '', draft: '', stick: true, undo: {}, sheetOpen: false,
+    userId: '', used: null, limit: null, plan: 'free', locked: false, resetsAt: '', error: '', draft: '', stick: true, undo: {}, sheetOpen: false,
   };
   const catLabel = (k) => (CATEGORIES.find((c) => c.key === k) || CATEGORIES[0]).label;
 
@@ -73,7 +73,7 @@ export function initAssistant(DM) {
       if (error) throw error;
       ui.consent = !!(data && data.ai_consent_at);
       ui.mode = 'ready';
-      if (ui.consent) loadStatus();
+      loadStatus();   // 0.99.0: also before agreeing, so a free account is shown the Premium card instead
     } catch (_) { ui.mode = 'error'; }
     DM.views.renderAll();
   }
@@ -82,7 +82,7 @@ export function initAssistant(DM) {
     try {
       const { data, error } = await session.client.functions.invoke('assistant', { body: { action: 'status' } });
       if (error || !data || typeof data.limit !== 'number') return;
-      ui.used = data.used; ui.limit = data.limit; ui.plan = data.plan; ui.resetsAt = data.resetsAt || '';
+      ui.used = data.used; ui.limit = data.limit; ui.plan = data.plan; ui.resetsAt = data.resetsAt || ''; ui.locked = data.locked === true;
       DM.views.renderAll();
     } catch (_) { /* the line just stays hidden */ }
   }
@@ -118,7 +118,8 @@ export function initAssistant(DM) {
         const j = await errorCode(error);
         ui.messages.pop();
         ui.draft = text; ui.keepDraft = true;
-        if (j.error === 'consent_required') { ui.consent = false; }
+        if (j.error === 'premium_required') { ui.locked = true; ui.plan = 'free'; ui.draft = ''; ui.keepDraft = false; }
+        else if (j.error === 'consent_required') { ui.consent = false; }
         else if (j.error === 'limit_reached') { ui.used = j.limit; ui.limit = j.limit; ui.plan = j.plan || ui.plan; ui.resetsAt = j.resetsAt || ui.resetsAt; ui.error = ''; }
         else ui.error = ERR[j.error] || (navigator.onLine ? 'Something went wrong. Please try again.' : 'You’re offline. Reconnect and try again.');
       } else {
@@ -560,6 +561,12 @@ export function initAssistant(DM) {
         <div class="ai-consent__btns"><button type="button" class="btn btn--primary" data-action="ai-consent">I understand, turn it on</button><a class="btn btn--ghost" href="#/more" data-action="ai-close">Not now</a></div>
       </section>`;
   }
+  function lockedCard() {
+    return `<div class="empty ai-locked" id="aiLocked"><div class="empty__art">${icon('sparkles')}</div><h3>Hivora AI is part of Premium</h3>
+      <p>Ask in your own words and Hivora AI adds events, tasks, reminders and shopping for you, plans your week and answers questions about your day.</p>
+      ${Account.showUpsell() ? `<button type="button" class="btn btn--gold" data-action="open-premium" data-feature="ai-messages">${icon('sparkles')} See Premium</button>` : ''}
+      <p class="fine">Already Premium, or your partner is? <button type="button" class="link-btn" data-action="ai-recheck">Check again</button></p></div>`;
+  }
   function historyPanel() {
     if (ui.history === null) return `<p class="fine">Loading chats…</p>`;
     if (!ui.history.length) return `<p class="fine">No saved chats yet.</p>`;
@@ -569,7 +576,7 @@ export function initAssistant(DM) {
   /** Draws the chat into `host` (the full-screen view or the floating sheet — only one is ever filled at a time). */
   function render(host) {
     const uid = session.user ? session.user.id : '';
-    if (ui.userId !== uid) { Object.assign(ui, { userId: uid, mode: 'loading', consent: null, convId: '', messages: [], history: null, showHistory: false, error: '', draft: '', used: null, limit: null, skipped: new Set(), memDone: new Set(), busy: false, undo: {} }); }
+    if (ui.userId !== uid) { Object.assign(ui, { userId: uid, mode: 'loading', consent: null, locked: false, rechecked: false, convId: '', messages: [], history: null, showHistory: false, error: '', draft: '', used: null, limit: null, skipped: new Set(), memDone: new Set(), busy: false, undo: {} }); }
     const prev = $('#aiInput', host); if (prev && !ui.keepDraft) ui.draft = prev.value; ui.keepDraft = false;
     const hadFocus = !!prev && document.activeElement === prev;
     const list = $('#aiMsgs', host); const nearBottom = list ? list.scrollHeight - list.scrollTop - list.clientHeight < 120 : true;
@@ -581,6 +588,10 @@ export function initAssistant(DM) {
       if (!ui.loading) { ui.loading = true; loadConsent().finally(() => { ui.loading = false; }); }
     } else if (ui.mode === 'error') {
       body = `<div class="empty"><h3>Couldn’t load</h3><p>Check your connection and try again.</p><button type="button" class="btn btn--primary" data-action="ai-retry">Try again</button></div>`;
+    } else if (ui.locked) {
+      // The server said this account isn't Premium; it refuses AI messages anyway, this card just explains it.
+      if (Account.getPlan() === 'premium' && !ui.rechecked) { ui.rechecked = true; loadStatus(); }   // just upgraded: ask the server once
+      body = lockedCard();
     } else if (!ui.consent) {
       body = consentCard();
     } else {
@@ -607,7 +618,7 @@ export function initAssistant(DM) {
           <textarea class="input" id="aiInput" rows="1" maxlength="2500" placeholder="Ask or tell Hivora AI something…" enterkeyhint="send" ${ui.busy || out ? 'disabled' : ''}></textarea>
           <button type="submit" class="btn btn--primary ai-send" ${ui.busy || out ? 'disabled' : ''} aria-label="Send">${icon('send')}</button>
         </form>
-        <p class="fine ai-note">${ui.plan === 'premium' ? 'Premium: smarter suggestions use your saved memories.' : `Free plan: ${ui.limit != null ? ui.limit : 3} AI messages a day. Premium allows more, plus memory-aware suggestions and a 30-day view.`} AI can make mistakes. Check dates.</p>`;
+        <p class="fine ai-note">${ui.plan === 'premium' ? 'Premium: smarter suggestions use your saved memories.' : ''} AI can make mistakes. Check dates.</p>`;
     }
     host.innerHTML = `<div class="ai">${body}</div>`;
     const input = $('#aiInput', host);
@@ -711,6 +722,7 @@ export function initAssistant(DM) {
   DM.registerActions({
     'ai-consent': () => grantConsent(),
     'ai-retry': () => { ui.mode = 'loading'; DM.views.renderAll(); },
+    'ai-recheck': async () => { await loadStatus(); if (ui.locked) UI.toast('This account doesn’t have Premium yet.'); },
     'ai-new': () => { ui.convId = ''; ui.messages = []; ui.error = ''; ui.showHistory = false; DM.views.renderAll(); },
     'ai-history': () => { ui.showHistory = !ui.showHistory; if (ui.showHistory) loadHistory(); else DM.views.renderAll(); },
     'ai-open': (el) => { const li = el.closest('[data-id]'); if (li) openConversation(li.dataset.id); },

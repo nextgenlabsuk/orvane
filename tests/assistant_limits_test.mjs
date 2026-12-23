@@ -49,41 +49,45 @@ await import(pathToFileURL(path.join(tmp, 'index.ts')).href); const { st } = awa
 const U = 'abc123', V = 'def456';
 const call = async (body, who = U) => { const r = await handler(new Request('https://x', { method: 'POST', headers: { Authorization: who ? `Bearer user-${who}` : '' }, body: JSON.stringify(body) })); return { status: r.status, body: await r.json() }; };
 const msg = (t = 'hello', who = U) => call({ message: t }, who);
-const reset = () => { st.premium.clear(); st.usage.clear(); st.settings = null; st.consent = true; st.pastMessages = []; st.failSettings = false; st.rpcLog = []; calls.length = 0; gem = { mode: 'ok' }; };
+// 0.99.0: the assistant is Premium only, so most checks run as a Premium user; resetFree() is a free account.
+const reset = () => { st.premium.clear(); st.premium.add(U); st.premium.add(V); st.usage.clear(); st.settings = null; st.consent = true; st.pastMessages = []; st.failSettings = false; st.rpcLog = []; calls.length = 0; gem = { mode: 'ok' }; };
+const resetFree = () => { reset(); st.premium.clear(); };
 let r;
 
-reset(); r = await msg(); ok(r.status === 200 && r.body.used === 1 && r.body.limit === 5 && r.body.plan === 'free', 'free: default allowance is 5 and the first message counts');
-for (let i = 0; i < 4; i++) r = await msg(); ok(r.status === 200 && r.body.used === 5, 'free: 5th message is allowed');
-const before = calls.length; r = await msg(); ok(r.status === 429 && r.body.error === 'limit_reached' && r.body.limit === 5 && r.body.plan === 'free' && /T00:00:00\.000Z$/.test(r.body.resetsAt), 'free: 6th message blocked with 429, plan and UTC reset time');
-ok(calls.length === before, 'free: a blocked request never calls the AI');
+resetFree(); r = await msg(); ok(r.status === 403 && r.body.error === 'premium_required' && r.body.plan === 'free', 'free: AI refused with premium_required');
+ok(!calls.length && !st.rpcLog.includes('dm_ai_reserve') && !st.usage.size, 'free: refused before any allowance is used or the AI is called');
+resetFree(); for (let i = 0; i < 5; i++) r = await msg(); ok(r.status === 403 && !calls.length, 'free: repeated tries are all refused, AI never called');
+resetFree(); st.consent = false; r = await msg(); ok(r.status === 403 && r.body.error === 'premium_required', 'free without consent: told it is Premium (not asked for consent)');
+
+reset(); for (let i = 0; i < 15; i++) r = await msg(); ok(r.status === 200 && r.body.used === 15 && r.body.limit === 15 && r.body.plan === 'premium', 'premium: 15th message allowed');
+r = await msg(); ok(r.status === 429 && r.body.limit === 15 && r.body.plan === 'premium', 'premium: 16th blocked');
+const b4 = calls.length; r = await msg(); ok(r.status === 429 && calls.length === b4 && /T00:00:00\.000Z$/.test(r.body.resetsAt), 'premium: a blocked request never calls the AI, UTC reset time given');
 ok(Date.parse(r.body.resetsAt) > Date.now() && Date.parse(r.body.resetsAt) - Date.now() <= 86400000, 'reset time is within the next 24h');
 
-reset(); st.premium.add(U); for (let i = 0; i < 15; i++) r = await msg(); ok(r.status === 200 && r.body.used === 15 && r.body.limit === 15 && r.body.plan === 'premium', 'premium: 15th message allowed');
-r = await msg(); ok(r.status === 429 && r.body.limit === 15 && r.body.plan === 'premium', 'premium: 16th blocked');
-
-reset(); for (let i = 0; i < 5; i++) await msg(); st.premium.add(U); r = await msg(); ok(r.status === 200 && r.body.used === 6 && r.body.limit === 15, 'upgrading mid-day: same count carries on, limit rises to 15');
-reset(); st.premium.add(U); for (let i = 0; i < 8; i++) await msg(); st.premium.delete(U); r = await msg(); ok(r.status === 429 && r.body.plan === 'free' && r.body.limit === 5, 'premium ending mid-day: free limit applies, 8 used already → blocked');
+resetFree(); await msg(); st.premium.add(U); r = await msg(); ok(r.status === 200 && r.body.used === 1 && r.body.limit === 15, 'upgrading mid-day: works straight away');
+reset(); for (let i = 0; i < 8; i++) await msg(); st.premium.delete(U); r = await msg(); ok(r.status === 403 && r.body.error === 'premium_required', 'premium ending mid-day: AI refused');
 
 reset(); await msg('a', U); await msg('b', U); r = await msg('c', V); ok(r.body.used === 1, 'allowances are per user');
 
-reset(); const rs = await Promise.all(Array.from({ length: 12 }, () => msg())); ok(rs.filter((x) => x.status === 200).length === 5 && rs.filter((x) => x.status === 429).length === 7, 'simultaneous requests: exactly 5 succeed, 7 blocked');
-ok(st.usage.get(U + '|' + st.today).count === 5, 'simultaneous requests: counter ends at 5, never above');
+reset(); const rs = await Promise.all(Array.from({ length: 20 }, () => msg())); ok(rs.filter((x) => x.status === 200).length === 15 && rs.filter((x) => x.status === 429).length === 5, 'simultaneous requests: exactly 15 succeed, 5 blocked');
+ok(st.usage.get(U + '|' + st.today).count === 15, 'simultaneous requests: counter ends at 15, never above');
 
 reset(); r = await call({ message: 'hi' }, ''); ok(r.status === 401 && !st.rpcLog.includes('dm_ai_reserve') && !calls.length, 'no sign-in → 401, no allowance used, no AI call');
 reset(); r = await call({ action: 'status' }, ''); ok(r.status === 401, 'status without sign-in → 401');
 
-reset(); r = await call({ message: 'hi', used: 0, limit: 999, plan: 'premium', day: '2030-01-01', userId: V, p_limit: 999 }); ok(r.body.limit === 5 && r.body.used === 1 && st.usage.has(U + '|' + st.today) && !st.usage.has(V + '|' + st.today), 'forged body fields (plan/limit/day/user) are ignored');
-reset(); for (let i = 0; i < 5; i++) await msg(); r = await call({ message: 'hi', plan: 'premium', limit: 100, today: 'x' }); ok(r.status === 429, 'frontend manipulation cannot lift the limit');
+resetFree(); r = await call({ message: 'hi', plan: 'premium', premium: true, locked: false }); ok(r.status === 403 && r.body.error === 'premium_required' && !calls.length, 'free user claiming premium in the request is still refused');
+reset(); r = await call({ message: 'hi', used: 0, limit: 999, plan: 'premium', day: '2030-01-01', userId: V, p_limit: 999 }); ok(r.body.limit === 15 && r.body.used === 1 && st.usage.has(U + '|' + st.today) && !st.usage.has(V + '|' + st.today), 'forged body fields (plan/limit/day/user) are ignored');
+reset(); for (let i = 0; i < 15; i++) await msg(); r = await call({ message: 'hi', plan: 'premium', limit: 100, today: 'x' }); ok(r.status === 429, 'frontend manipulation cannot lift the limit');
 
-reset(); await msg(); r = await call({ action: 'status' }); ok(r.status === 200 && r.body.used === 1 && r.body.limit === 5 && r.body.plan === 'free' && !!r.body.resetsAt, 'status reports used/limit/plan/reset');
+reset(); await msg(); r = await call({ action: 'status' }); ok(r.status === 200 && r.body.used === 1 && r.body.limit === 15 && r.body.plan === 'premium' && r.body.locked === false && !!r.body.resetsAt, 'status reports used/limit/plan/reset');
 ok(st.usage.get(U + '|' + st.today).count === 1 && calls.length === 1, 'status uses no allowance and makes no AI call');
-st.premium.add(U); r = await call({ action: 'status' }); ok(r.body.limit === 15 && r.body.plan === 'premium', 'status reflects premium');
+resetFree(); r = await call({ action: 'status' }); ok(r.status === 200 && r.body.plan === 'free' && r.body.locked === true && r.body.limit === 0 && !calls.length, 'status for free: locked, no allowance, no AI call');
 
 reset(); st.settings = [{ key: 'free_daily_messages', value: 2 }, { key: 'premium_daily_messages', value: 3 }, { key: 'max_output_tokens', value: 400 }];
-await msg(); await msg(); r = await msg(); ok(r.status === 429 && r.body.limit === 2, 'admin setting changes the free allowance');
+await msg(); await msg(); await msg(); r = await msg(); ok(r.status === 429 && r.body.limit === 3, 'admin setting changes the premium allowance');
 ok(calls[0].generationConfig.maxOutputTokens === 400, 'admin max output tokens is sent to Gemini');
-reset(); st.settings = [{ key: 'free_daily_messages', value: -5 }, { key: 'premium_daily_messages', value: 'lots' }, { key: 'max_output_tokens', value: 999999 }]; r = await msg(); ok(r.body.limit === 5 && calls[0].generationConfig.maxOutputTokens === 1000, 'invalid admin values fall back to safe defaults');
-reset(); st.failSettings = true; r = await msg(); ok(r.status === 200 && r.body.limit === 5, 'settings unreadable → safe defaults, not unlimited');
+reset(); st.settings = [{ key: 'free_daily_messages', value: -5 }, { key: 'premium_daily_messages', value: 'lots' }, { key: 'max_output_tokens', value: 999999 }]; r = await msg(); ok(r.body.limit === 15 && calls[0].generationConfig.maxOutputTokens === 1000, 'invalid admin values fall back to safe defaults');
+reset(); st.failSettings = true; r = await msg(); ok(r.status === 200 && r.body.limit === 15, 'settings unreadable → safe defaults, not unlimited');
 reset(); r = await msg(); ok(calls[0].generationConfig.maxOutputTokens === 1000, 'default output cap is 1000 tokens');
 
 reset(); r = await msg(); const u = st.usage.get(U + '|' + st.today); ok(u.in === 1234 && u.out === 56 && u.model === 'gemini:test-model', 'tokens and model recorded from Gemini usage');

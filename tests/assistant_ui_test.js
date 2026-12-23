@@ -52,14 +52,14 @@ const results = []; const ok = (n, c, d = '') => results.push([n, !!c, d]);
     window.__dates = { d1, d3, d7 };
   }, [d1, d3, d7]);
   await page.waitForTimeout(500);
-  ok('no status request before consent', !(await page.evaluate(() => window.__stub.statusCalls)));
+  ok('status is asked before consent too (to know if the account is Premium)', (await page.evaluate(() => window.__stub.statusCalls)) === 1);
   ok('signed in, no agreement yet: consent card', /Before you chat with Hivora AI/.test(await page.textContent('#view-assistant')));
   ok('consent card says what is sent and the free-tier caveat', /Google Gemini/.test(await page.textContent('.ai-consent')) && /improve its products/.test(await page.textContent('.ai-consent')) && /Sensitive/.test(await page.textContent('.ai-consent')));
   ok('no chat box before agreeing', !(await page.$('#aiInput')));
   await page.evaluate(() => { window.__stub.status = { data: { plan: 'free', used: 1, limit: 5, resetsAt: new Date(Date.now() + 3600e3).toISOString() }, error: null }; });
   await page.click('[data-action="ai-consent"]'); await page.waitForSelector('#aiInput');
   await page.waitForFunction(() => /remaining today/.test(document.querySelector('.ai-left')?.textContent || ''));
-  ok('after consent: status loaded from the server, shows 4 of 5', /4 of 5 free AI messages remaining today/.test(await page.textContent('.ai-left')) && (await page.evaluate(() => window.__stub.statusCalls)) === 1);
+  ok('after consent: status loaded from the server, shows 4 of 5', /4 of 5 free AI messages remaining today/.test(await page.textContent('.ai-left')) && (await page.evaluate(() => window.__stub.statusCalls)) === 2);
   ok('agreeing saved on the server and opens chat', await page.evaluate(() => !!window.__stub.consent));
 
   // the spec's example
@@ -157,6 +157,19 @@ const results = []; const ok = (n, c, d = '') => results.push([n, !!c, d]);
   const priv = await page.evaluate(() => { const e = document.querySelector('[data-page="privacy"]'); return e ? e.innerText : ''; });
   ok('Privacy page: data summary and Delete all AI chats (signed in)', /Where your data lives/.test(priv) && /Delete all AI chats/.test(priv), priv.slice(0, 80));
   ok('Delete all AI chats removes every conversation', await page.evaluate(() => window.__stub.convs.length === 0));
+  // 0.99.0: AI is Premium only. The server says locked → Premium card, no chat box.
+  await page.evaluate(() => { location.hash = '#/assistant'; window.__stub.status = { data: { plan: 'free', locked: true, used: 0, limit: 0, resetsAt: new Date(Date.now() + 3600e3).toISOString() }, error: null }; const u = window.__daymateAssistant.ui; u.messages = []; });
+  await page.click('[data-action="ai-new"]').catch(() => {});
+  await page.evaluate(() => window.__daymateAssistant.ui.mode = 'loading'); await page.evaluate(() => DAYMATE.views.renderAll());
+  await page.waitForSelector('#aiLocked');
+  ok('free (server locked): Premium card, no chat box', /Hivora AI is part of Premium/.test(await page.textContent('#view-assistant')) && !(await page.$('#aiInput')));
+  ok('free: Premium button shown when upsell allowed', !!(await page.$('#aiLocked [data-action="open-premium"]')) === (await page.evaluate(() => DAYMATE.Account.showUpsell())));
+  await page.evaluate(() => { window.__stub.status = { data: { plan: 'premium', locked: false, used: 2, limit: 15, resetsAt: new Date(Date.now() + 3600e3).toISOString() }, error: null }; });
+  await page.click('[data-action="ai-recheck"]'); await page.waitForSelector('#aiInput');
+  ok('Check again after upgrading: chat comes back', /13 of 15 premium AI messages remaining today/.test(await page.textContent('.ai-left')));
+  await page.evaluate(() => { window.__stub.next = { data: null, error: { context: { json: async () => ({ error: 'premium_required', plan: 'free' }) } } }; });
+  await page.fill('#aiInput', 'add milk'); await page.click('.ai-send'); await page.waitForSelector('#aiLocked');
+  ok('server refuses with premium_required: Premium card shown, message not kept', !(await page.$('#aiInput')) && !(await page.$$eval('.ai-msg--user', (e) => e.length)));
   await page.evaluate(() => { location.hash = '#/more'; }); await page.waitForTimeout(300);
   ok('More tab has an Ask Hivora row', /Ask Hivora/.test(await page.textContent('#view-more')));
   await page.evaluate(async () => { const { session } = await import('./js/session.js'); session.user = null; DAYMATE.Account.set({ user: null }); location.hash = '#/assistant'; });

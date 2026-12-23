@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.99.0', title: 'Hivora AI is now Premium', lines: ['The AI assistant is now part of Premium, along with Budget and Plan my week.', 'Shared Premium counts: if your partner has Premium, you get the assistant too.'] },
   { v: '0.98.0', title: 'Send more to your partner', lines: ['Send tasks and chores to your partner too, not just shopping and appointments.', 'A send button now sits on Planner items, tasks, chores and your notifications.'] },
   { v: '0.97.0', title: 'Send to your partner', lines: ['Tap the send button on a shopping item or open an appointment to ask your partner: “Can you grab this?”', 'They get a notification and can tap On it or Got it. You see their answer on the item.'] },
   { v: '0.96.0', title: 'Log spending for free', lines: ['Anyone can now log a shop, fuel or a takeaway, and Money takes it off what you have. Find it under Spending this month.', 'Text is easier to read across every theme, in light and dark mode.'] },

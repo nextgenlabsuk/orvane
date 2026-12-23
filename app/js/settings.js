@@ -26,7 +26,7 @@ const FAQ = [
   ['Is my data private?', 'Your planner is saved on your device and, when you sign in, to your private account. Only you can read it. Hivora AI sends your message and your upcoming planner items to Google Gemini to answer; nothing is sent until you press Send.'],
   ['How do I get a phone alert?', 'Open Settings › Notifications › Notification settings and turn on phone alerts. On iPhone, add Hivora to your Home Screen first.'],
   ['Can the AI delete things by mistake?', 'It always asks you to confirm before deleting, and every change it makes has an Undo button.'],
-  ['What does Premium add?', 'More Hivora AI messages a day, memory-aware suggestions, a 30-day view for the assistant and a morning briefing.'],
+  ['What does Premium add?', 'The Hivora AI assistant (15 messages a day, with a 30-day view of your plans), Budget, Plan my week, no adverts, more reminder times and every theme. It covers your partner too.'],
   ['How do I move to a new phone?', 'Sign in with the same account and your data syncs across. You can also download a backup from Data & Backup.'],
 ];
 

@@ -6,7 +6,7 @@ import { countRaw, droppedNote, trimmedNote, fitContext, outputTokensFor, groupM
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getProvider, ProviderError } from "./providers.ts";
 import {
-  assignRefs, buildContext, buildSystemPrompt, clampHistory, dailyLimitFor, decodeHousehold, estimateTokens, fitHistory, nextResetUtc, sanitizeAiSettings, formatWeather, markConflicts, parseModelJson, PLAN_LIMITS, sanitizeMemorySuggestions, sanitizeProposals, todayIn, type HabitDef, type HomeItem, type Item,
+  aiAllowed, assignRefs, buildContext, buildSystemPrompt, clampHistory, dailyLimitFor, decodeHousehold, estimateTokens, fitHistory, nextResetUtc, sanitizeAiSettings, formatWeather, markConflicts, parseModelJson, PLAN_LIMITS, sanitizeMemorySuggestions, sanitizeProposals, todayIn, type HabitDef, type HomeItem, type Item,
 } from "./logic.ts";
 
 const cors = {
@@ -39,8 +39,9 @@ Deno.serve(async (req) => {
   if (body.action === "status") {
     const [{ data: pr }, { data: st }] = await Promise.all([db.rpc("is_premium", { p_user: userId }), db.rpc("dm_ai_status", { p_user: userId })]);
     const pl: "free" | "premium" = pr === true ? "premium" : "free";
+    if (!aiAllowed(pl)) return json({ plan: pl, locked: true, used: 0, limit: 0, resetsAt: nextResetUtc() });
     const row = Array.isArray(st) ? st[0] : st;
-    return json({ plan: pl, used: row?.used ?? 0, limit: dailyLimitFor(pl, cfg), resetsAt: nextResetUtc() });
+    return json({ plan: pl, locked: false, used: row?.used ?? 0, limit: dailyLimitFor(pl, cfg), resetsAt: nextResetUtc() });
   }
 
   const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -57,8 +58,10 @@ Deno.serve(async (req) => {
     db.from("profiles").select("display_name, timezone").eq("id", userId).maybeSingle(),
     db.rpc("is_premium", { p_user: userId }),
   ]);
-  if (!prefs?.ai_consent_at) return json({ error: "consent_required" }, 403);
   const plan: "free" | "premium" = prem === true ? "premium" : "free";
+  // Premium only: checked here on the server (own or a partner's shared Premium), before any allowance is reserved or the AI is called.
+  if (!aiAllowed(plan)) return json({ error: "premium_required", plan }, 403);
+  if (!prefs?.ai_consent_at) return json({ error: "consent_required" }, 403);
   // Memory suggestions: Premium only, and only when the person has switched collection on (never while paused).
   const suggestMemories = plan === "premium" && prefs.memory_collection_paused === false;
   const tz = profile?.timezone || "Europe/London";

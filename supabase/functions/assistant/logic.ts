@@ -92,6 +92,8 @@ export function sanitizeAiSettings(rows: unknown): AiSettings {
     maxInputTokens: pick("max_input_tokens", d.maxInputTokens, 500, 100000), maxOutputTokens: pick("max_output_tokens", d.maxOutputTokens, 100, 8000),
   };
 }
+/** The AI assistant is Premium only (0.99.0). Free plans are refused before any allowance is used or any AI is called. */
+export const aiAllowed = (plan: "free" | "premium") => plan === "premium";
 export const dailyLimitFor = (plan: "free" | "premium", s: AiSettings) => (plan === "premium" ? s.premiumDaily : s.freeDaily);
 /** Rough token estimate (≈3.5 characters per token; deliberately a little high). Used only to refuse oversized prompts before paying for them. */
 export const estimateTokens = (text: string) => Math.ceil(text.length / 3.5);

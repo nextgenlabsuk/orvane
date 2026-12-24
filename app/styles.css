@@ -3759,3 +3759,8 @@ html.su-open, html.su-open body { overflow: hidden; }
 .mn-sub::-webkit-scrollbar { display: none; }
 .mn-sub__btn { flex: 1 0 auto; padding: 0 calc(4 * var(--spx)); font-size: calc(13.5 * var(--fpx)); }
 .mn-sub { gap: calc(2 * var(--spx)); }
+
+/* ---------- 0.99.5 Household tabs: 2 rows of 3, all six always visible (Luke, 24 Dec: Helpers was cut off, Notes hidden) ---------- */
+.hh-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; -webkit-mask-image: none !important; mask-image: none !important; }
+.hh-tabs .mn-tab { min-width: 0; padding: 0 calc(4 * var(--spx)); font-size: calc(14 * var(--fpx)); overflow: hidden; text-overflow: ellipsis; text-align: center; justify-content: center; }
+:root[data-preview="bold"] .hh-tabs.hh-tabs { border-radius: 22px !important; }

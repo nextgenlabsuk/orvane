@@ -79,7 +79,10 @@ const go = async (page, h) => { await page.evaluate((h) => { location.hash = '#/
       ok(`320px: the picked tab (${t}) is scrolled into view`, r.inView, JSON.stringify(r));
     }
     await go(page, '#/household/overview');
-    ok('320px: the strip is marked as having more tabs to the right', await page.evaluate(() => document.querySelector('#view-household .hh-tabs').classList.contains('has-more-r')));
+    // 0.99.5 (spec change): the tabs are a 2×3 grid, so nothing is ever off screen and there's no "more to the right" fade
+    const g = await page.evaluate(() => { const s = document.querySelector('#view-household .hh-tabs'); const sr = s.getBoundingClientRect(); const bs = [...s.querySelectorAll('.hh-tab')].map((b) => b.getBoundingClientRect());
+      return { n: bs.length, allIn: bs.every((b) => b.left >= sr.left - 1 && b.right <= sr.right + 1 && b.width > 60), rows: new Set(bs.map((b) => Math.round(b.top))).size, fade: s.classList.contains('has-more-r'), full: [...s.querySelectorAll('.hh-tab')].every((b) => b.scrollWidth <= b.clientWidth + 1) }; });
+    ok('320px: all six tabs on screen in 2 rows, names not cut off', g.n === 6 && g.allIn && g.rows === 2 && g.full, JSON.stringify(g));
     ok('320px: no errors', !errors.length, errors.join(' | '));
     await ctx.close(); }
   await browser.close(); server.close();

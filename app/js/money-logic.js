@@ -421,13 +421,13 @@ export function payWindow(items, today, payDay = 1) {
  *  the day before the next pay (and any older bill still unpaid), minus spending logged since (Premium only).
  *  perDay spreads it over the days left, today included. */
 /* ---------------- 0.72.0: the bank balance you type ---------------- */
-/** Your latest typed bank balance (kind 'balance'; private, never shared), or null.
+/** Your latest typed bank balance (kind 'balance'; yours, or your partner's while their Joint account switch is on), or null.
  *  { pence, at (ISO, when typed), day (that date), unpaid: bill ids due by then that were still unpaid } */
 export function bankBalance(items) {
   let best = null;
   for (const i of uniqueById(items)) {
     if (!i || i.kind !== 'balance' || !Number.isInteger(i.pence) || typeof i.at !== 'string' || !isYmd(i.day)) continue;
-    if (i.ownerId && i.ownerId !== me()) continue;
+    if (i.ownerId && i.ownerId !== me() && !i.circleId) continue;   // 0.100.0: a partner's balance counts only when shared (Joint account)
     if (!best || i.at > best.at) best = i;
   }
   return best ? { id: best.id, pence: best.pence, at: best.at, day: best.day, unpaid: Array.isArray(best.unpaid) ? best.unpaid : [], ahead: Array.isArray(best.ahead) ? best.ahead : [] } : null;

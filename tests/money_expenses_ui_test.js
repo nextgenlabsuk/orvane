@@ -37,7 +37,7 @@ const money = (s) => Number(String(s).replace(/[^0-9.]/g, '')) * 100;
   ok('Money tabs: Overview, Expenses, Income', tabs === 'overview,expenses,income', tabs);
   await tab(page, 'expenses');
   ok('Expenses opens on Categories with Premium', await page.isVisible('.mn-sub__btn[data-tab="budget"].is-on') && await page.isVisible('.mn-tab[data-tab="expenses"].is-on'));
-  ok('Expenses has Categories, Transactions and Bills', (await page.$$eval('.mn-sub__btn', (b) => b.map((x) => x.dataset.tab).join())) === 'budget,tx,bills');
+  ok('Expenses has Categories, Transactions, Bills and (0.99.3, spec change) Receipts', (await page.$$eval('.mn-sub__btn', (b) => b.map((x) => x.dataset.tab).join())) === 'budget,tx,bills,receipts');
   // chart and categories reconcile with the data
   const total = 47500 + 20271 + 8640 + 4500 + 2380;
   ok('doughnut middle shows the month total', money(await page.textContent('.mn-donut__mid b')) === total, await page.textContent('.mn-donut__mid b'));

@@ -1,6 +1,7 @@
 // Run: node tests/receipt_logic_test.mjs — 0.99.2 receipt scan: matching receipt lines to the shopping list, list items, sizes.
 // Also the server's receipt cleaning (supabase/functions/assistant/receipt.ts) via --experimental-strip-types when available.
-import { keyWords, fit, matchReceipt, toListItems, listNameFor, gbp, fitSize } from '../app/js/receipt-logic.js';
+import { keyWords, fit, matchReceipt, toListItems, listNameFor, gbp, fitSize, normaliseReceipt, sortReceipts, receiptTotal, receiptMonths } from '../app/js/receipt-logic.js';
+import { toRow, fromRow, tableFor, colFor, SYNC_COLLECTIONS } from '../app/js/mapping.js';
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const eq = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), `${m}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`);
@@ -48,6 +49,28 @@ eq(gbp(3997), '£39.97', 'gbp');
 eq(fitSize(3024, 4032), { w: 1200, h: 1600 }, 'big photo shrunk to 1600');
 eq(fitSize(800, 600), { w: 800, h: 600 }, 'small photo not enlarged');
 eq(fitSize(0, 10), { w: 0, h: 0 }, 'bad size');
+
+// 0.99.3 saved receipts
+const R1 = normaliseReceipt({ store: '  Morrisons  ', date: '2026-12-24', totalPence: 3997, spendId: '22222222-2222-4222-8222-222222222222',
+  items: [{ name: 'Hovis bread', quantity: 2, pence: 278 }, { name: '', quantity: 1 }, { name: 'Eggs', quantity: 500, pence: -5 }, 'junk'] });
+eq(R1, { store: 'Morrisons', date: '2026-12-24', totalPence: 3997, items: [{ name: 'Hovis bread', quantity: 2, pence: 278 }, { name: 'Eggs', quantity: 1, pence: null }], spendId: '22222222-2222-4222-8222-222222222222' }, 'normaliseReceipt cleans');
+ok(normaliseReceipt({ store: 'x', date: '24/12/2026' }) === null && normaliseReceipt(null) === null, 'normaliseReceipt: bad date / junk → null');
+eq(normaliseReceipt({ date: '2026-12-01', items: Array.from({ length: 90 }, (_, i) => ({ name: `i${i}` })) }).items.length, 80, 'normaliseReceipt: 80 items max');
+eq(receiptTotal({ totalPence: null, items: [{ pence: 100 }, { pence: null }, { pence: 250 }] }), 350, 'receiptTotal falls back to the item sum');
+eq(receiptTotal({ totalPence: null, items: [{ pence: null }] }), null, 'receiptTotal unknown');
+const RS = [{ id: 'a', date: '2026-11-30', totalPence: 1000, items: [], createdAt: '1' }, { id: 'b', date: '2026-12-24', totalPence: 3997, items: [], createdAt: '1' }, { id: 'c', date: '2026-12-24', totalPence: 500, items: [], createdAt: '2' }];
+eq(sortReceipts(RS).map((r) => r.id), ['c', 'b', 'a'], 'newest first (same day: latest saved first)');
+const MS = receiptMonths(RS);
+eq(MS.map((m) => [m.key, m.label, m.count, m.total]), [['2026-12', 'December 2026', 2, 4497], ['2026-11', 'November 2026', 1, 1000]], 'grouped by month with totals');
+// sync mapping round trip
+ok(SYNC_COLLECTIONS.includes('receipts') && tableFor('receipts') === 'receipts' && colFor('receipts') === 'receipts', 'receipts is a synced collection');
+const item = { id: '33333333-3333-4333-8333-333333333333', ...R1, createdAt: '2026-12-24T10:00:00.000Z', updatedAt: '2026-12-24T10:00:00.000Z' };
+const row = toRow('receipts', item, 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', { circleId: '99999999-9999-4999-8999-999999999999' });
+ok(row.store === 'Morrisons' && row.day === '2026-12-24' && row.total_pence === 3997 && row.spend_id === item.spendId && !('circle_id' in row), 'toRow: private, never a circle_id');
+eq(row.items, [{ n: 'Hovis bread', q: 2, p: 278 }, { n: 'Eggs', q: 1, p: null }], 'toRow: compact items');
+const back = fromRow('receipts', { ...row, synced_at: '2026-12-24T10:00:01Z' });
+eq([back.store, back.date, back.totalPence, back.items, back.spendId], [R1.store, R1.date, R1.totalPence, R1.items, R1.spendId], 'fromRow gives the same receipt back');
+eq(toRow('receipts', { ...item, spendId: 'not-a-uuid' }, 'u', {}).spend_id, null, 'toRow: bad spend id → null');
 
 // server side cleaning (TypeScript; needs node --experimental-strip-types)
 try {

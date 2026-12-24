@@ -44,7 +44,7 @@
   const APP = {
     name: 'Hivora',
     tagline: 'Your Life, Better Organised.',
-    version: '0.99.2',
+    version: '0.99.3',
     stage: 3,
     storageKey: 'daymate:v1',          // anonymous / signed-out data (unchanged from Part 1)
     userKeyPrefix: 'daymate:u:',       // per-user cache once signed in
@@ -189,7 +189,7 @@
   ];
   const MEMORY_KEYS = MEMORY_CATEGORIES.map((c) => c.key);
   const NOTIF_TYPES = ['task', 'appointment', 'reminder', 'bill', 'missed', 'summary', 'system', 'evening', 'date', 'chore'];
-  const COLLECTIONS = ['tasks', 'reminders', 'shopping', 'shoplists', 'routines', 'household', 'meals', 'helpers', 'wellbeing', 'memories', 'notifications'];
+  const COLLECTIONS = ['tasks', 'reminders', 'shopping', 'shoplists', 'routines', 'household', 'meals', 'helpers', 'wellbeing', 'memories', 'notifications', 'receipts'];
   const REMINDER_KINDS = ['reminder', 'event', 'bill'];
 
   /* ======================================================================
@@ -265,6 +265,14 @@
     if (h.kind === 'star') return { kind: 'star', childId, date: h.date, name: cleanText(h.name, 60), source: h.source === 'job' ? 'job' : '' };
     if (h.kind === 'payout') { const pence = intIn(h.pence, 0, 1000000); return pence === null ? null : { kind: 'payout', childId, date: h.date, pence }; }
     return null;
+  }
+  /** 0.99.3 saved receipt sanitiser. Mirrors normaliseReceipt() in js/receipt-logic.js, which can't be imported here. */
+  function receiptNormalise(r) {
+    if (!r || typeof r !== 'object' || !/^\d{4}-\d{2}-\d{2}$/.test(String(r.date || ''))) return null;
+    const int = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+    const items = [];
+    (Array.isArray(r.items) ? r.items : []).forEach((it) => { if (items.length >= 80 || !it || typeof it !== 'object') return; const name = cleanText(it.name, 60); if (name) items.push({ name, quantity: int(it.quantity, 1, 99) ?? 1, pence: int(it.pence, 0, 1000000) }); });
+    return { store: cleanText(r.store, 40), date: r.date, totalPence: int(r.totalPence, 0, 1000000), items, spendId: typeof r.spendId === 'string' ? r.spendId.slice(0, 64) : '' };
   }
   /** Meal planner sanitiser. Mirrors normalise() in js/meals-logic.js, which can't be imported here. */
   function mealNormalise(m) {
@@ -394,7 +402,7 @@
     let tracking = false;               // true while signed in: record dirty ids + tombstones for sync
     const subs = new Set();
 
-    function emptySync() { return { dirty: { tasks: [], reminders: [], shopping: [], shoplists: [], routines: [], household: [], meals: [], helpers: [], wellbeing: [], memories: [], notifications: [] }, tombstones: [], settingsDirty: false }; }
+    function emptySync() { return { dirty: { tasks: [], reminders: [], shopping: [], shoplists: [], routines: [], household: [], meals: [], helpers: [], wellbeing: [], memories: [], notifications: [], receipts: [] }, tombstones: [], settingsDirty: false }; }
 
     function blank() {
       return {
@@ -411,6 +419,7 @@
         wellbeing: [],
         memories: [],
         notifications: [],
+        receipts: [],
         sync: emptySync(),
       };
     }
@@ -565,6 +574,9 @@
           const rec = mealNormalise(m);
           if (rec) s.meals.push({ id: id(m.id), ...rec, createdAt: stamp(m.createdAt), updatedAt: stamp(m.updatedAt), ...shareBits(m) });
         });
+      }
+      if (Array.isArray(raw.receipts)) {
+        raw.receipts.forEach((r) => { const rec = receiptNormalise(r); if (rec) s.receipts.push({ id: id(r.id), ...rec, createdAt: stamp(r.createdAt), updatedAt: stamp(r.updatedAt) }); });
       }
       if (Array.isArray(raw.helpers)) {
         raw.helpers.forEach((h) => {
@@ -1193,7 +1205,7 @@
   const SAVE_SNOOZE_MS = 2 * 24 * 3600 * 1000;
   function localItemCount() {
     let n = 0;
-    for (const col of ['tasks', 'reminders', 'shopping', 'shoplists', 'routines', 'household', 'meals', 'helpers', 'wellbeing', 'memories']) {
+    for (const col of ['tasks', 'reminders', 'shopping', 'shoplists', 'routines', 'household', 'meals', 'helpers', 'wellbeing', 'memories', 'receipts']) {
       const list = Store.state[col]; if (Array.isArray(list)) n += list.filter((x) => x && !x.deletedAt).length;
     }
     return n;

@@ -48,6 +48,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
     // B sees A's balance, spending and receipt, marked as A's, with no copy under B
     await signIn(UB, 'B1');
     const bal = Store.state.household.find((i) => i.kind === 'balance');
+    { const { bankBalance } = await import('./js/money-logic.js'); const b = bankBalance(Store.state.household); R.bFigure = b ? b.pence : null; }
     R.bSees = [!!bal && bal.pence === 111684 && bal.ownerId === UA, Store.state.household.some((i) => i.kind === 'spend' && i.title === 'Tesco'), Store.state.receipts.filter((r) => r.ownerId === UA).length].join();
     // B's own spending stays private (B hasn't switched on)
     Store.add('household', { kind: 'spend', title: 'Boots', pence: 900, cat: 'other', date: '2026-12-24', text: '' }); await session.sync.sync();
@@ -65,6 +66,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   ok('partner sees none of it before the switch', R.bBefore === 0, String(R.bBefore));
   ok('switching on shares balance, spending and receipts', R.aShares && R.aSyncOk, JSON.stringify([R.aShares, R.aSyncOk]));
   ok('partner sees them, marked as the owner\'s', R.bSees === 'true,true,1', R.bSees);
+  ok('partner\'s Money uses the shared bank balance', R.bFigure === 111684, String(R.bFigure));
   ok('partner\'s own spending stays private until they switch on', R.bPrivate);
   ok('switching off un-shares them', R.aUnshared);
   ok('and they disappear from the partner\'s phone', R.bAfterOff === 0, String(R.bAfterOff));

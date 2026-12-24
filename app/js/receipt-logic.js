@@ -55,3 +55,37 @@ export function fitSize(w, h, max = 1600) {
   const s = Math.min(1, max / Math.max(w, h));
   return { w: Math.round(w * s), h: Math.round(h * s) };
 }
+
+/* ---- 0.99.3: saved receipts (synced collection `receipts`, private to the person who scanned it) ---- */
+export const RECEIPT_LIMITS = { store: 40, items: 80, itemName: 60 };
+const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+const intIn = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : null);
+const txt = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+/** A saved receipt, checked: { store, date, totalPence|null, items: [{ name, quantity, pence|null }], spendId } or null. */
+export function normaliseReceipt(r) {
+  if (!r || typeof r !== 'object' || !isDay(r.date)) return null;
+  const items = [];
+  (Array.isArray(r.items) ? r.items : []).forEach((it) => {
+    if (items.length >= RECEIPT_LIMITS.items || !it || typeof it !== 'object') return;
+    const name = txt(it.name, RECEIPT_LIMITS.itemName); if (!name) return;
+    items.push({ name, quantity: intIn(it.quantity, 1, 99) ?? 1, pence: intIn(it.pence, 0, 1000000) });
+  });
+  return { store: txt(r.store, RECEIPT_LIMITS.store), date: r.date, totalPence: intIn(r.totalPence, 0, 1000000), items, spendId: typeof r.spendId === 'string' ? r.spendId.slice(0, 64) : '' };
+}
+/** Newest first (by day, then when it was saved). */
+export const sortReceipts = (list) => (list || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+/** What a receipt cost: its total, else the sum of its item amounts (null when neither is known). */
+export function receiptTotal(r) {
+  if (r && Number.isInteger(r.totalPence)) return r.totalPence;
+  const ps = (r && r.items || []).map((i) => i.pence).filter((p) => Number.isInteger(p));
+  return ps.length ? ps.reduce((a, b) => a + b, 0) : null;
+}
+/** Receipts grouped by calendar month, newest month first: [{ key: '2026-12', label: 'December 2026', total, count, list }]. */
+export function receiptMonths(list) {
+  const by = new Map();
+  sortReceipts(list).forEach((r) => { const k = String(r.date).slice(0, 7); if (!by.has(k)) by.set(k, []); by.get(k).push(r); });
+  return [...by.entries()].map(([key, rs]) => {
+    const [y, m] = key.split('-').map(Number);
+    return { key, label: new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), count: rs.length, total: rs.reduce((a, r) => a + (receiptTotal(r) || 0), 0), list: rs };
+  });
+}

@@ -13,9 +13,9 @@ import { SYNC_COLLECTIONS, tableFor, colFor, toRow, fromRow, stampOf, settingsTo
 
 const OVERLAP_MS = 2 * 60 * 1000;
 const PAGE = 500;
-const PULL_TABLES = ['tasks', 'appointments', 'reminders', 'shopping_items', 'shopping_lists', 'routines', 'household_info', 'meals', 'helpers', 'wellbeing_entries', 'memories'];
+const PULL_TABLES = ['tasks', 'appointments', 'reminders', 'shopping_items', 'shopping_lists', 'routines', 'household_info', 'meals', 'helpers', 'wellbeing_entries', 'memories', 'receipts'];
 /** Tables a database may not have yet (added by a later migration). Until it does, their changes wait on this device. */
-const NEWER_TABLES = new Set(['meals', 'helpers']);
+const NEWER_TABLES = new Set(['meals', 'helpers', 'receipts']);
 const isMissingTable = (err) => /PGRST205|42P01|could not find the table|does not exist/i.test(`${err && err.code} ${err && err.message}`);
 const PRIVATE_TEXT_COLS = new Set(['memories']);   // wipe content when deleting
 

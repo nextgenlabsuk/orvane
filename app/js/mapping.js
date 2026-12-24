@@ -16,12 +16,13 @@ import { normalise as wbNormalise } from './wellbeing-logic.js';
 import { normaliseList as listNormalise } from './shoplists-logic.js';
 import { normalise as routineNormalise } from './routines-logic.js';
 import { normalise as mealNormalise } from './meals-logic.js';
+import { normaliseReceipt as receiptNormalise } from './receipt-logic.js';
 import { normalise as helperNormalise } from './helpers-logic.js';
 const iso = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toISOString(); };
 
 /** Household kinds that are shared with a partner automatically. Pay (income) and bill amounts are shared one item at a time, never automatically; budgets and spending are never shared. */
 export const SHARED_KINDS = ['note', 'date', 'chore'];
-export const SYNC_COLLECTIONS = ['tasks', 'reminders', 'shopping', 'shoplists', 'routines', 'household', 'meals', 'helpers', 'wellbeing', 'memories', 'notifications'];
+export const SYNC_COLLECTIONS = ['tasks', 'reminders', 'shopping', 'shoplists', 'routines', 'household', 'meals', 'helpers', 'wellbeing', 'memories', 'notifications', 'receipts'];
 
 export function tableFor(col, item) {
   switch (col) {
@@ -36,12 +37,13 @@ export function tableFor(col, item) {
     case 'wellbeing': return 'wellbeing_entries';
     case 'memories': return 'memories';
     case 'notifications': return 'notifications';
+    case 'receipts': return 'receipts';
     default: throw new Error(`Unknown collection ${col}`);
   }
 }
 
 export function colFor(tbl) {
-  const c = { tasks: 'tasks', appointments: 'reminders', reminders: 'reminders', shopping_items: 'shopping', shopping_lists: 'shoplists', routines: 'routines', household_info: 'household', meals: 'meals', helpers: 'helpers', wellbeing_entries: 'wellbeing', memories: 'memories', notifications: 'notifications' }[tbl];
+  const c = { tasks: 'tasks', appointments: 'reminders', reminders: 'reminders', shopping_items: 'shopping', shopping_lists: 'shoplists', routines: 'routines', household_info: 'household', meals: 'meals', helpers: 'helpers', receipts: 'receipts', wellbeing_entries: 'wellbeing', memories: 'memories', notifications: 'notifications' }[tbl];
   if (!c) throw new Error(`Unknown table ${tbl}`);
   return c;
 }
@@ -83,6 +85,9 @@ export function toRow(col, item, userId, ctx = {}) {
         goal: item.kind === 'child' ? item.goal : null, prize: item.kind === 'child' ? (item.prize || '') : '', money_pence: item.kind === 'child' ? item.moneyPence : null,
         star_pence: item.kind === 'child' ? item.starPence : null, jobs: item.kind === 'child' ? (item.jobs || []) : [], pence: item.kind === 'payout' ? item.pence : null,
         ...(ctx.circleId ? { circle_id: ctx.circleId } : {}), ...stamps };
+    case 'receipts':   // 0.99.3: private to the person who scanned it (never a circle_id)
+      return { ...base, store: item.store || '', day: item.date, total_pence: Number.isInteger(item.totalPence) ? item.totalPence : null,
+        items: (item.items || []).map((i) => ({ n: i.name, q: i.quantity, p: Number.isInteger(i.pence) ? i.pence : null })), spend_id: isUuid(item.spendId) ? item.spendId : null, ...stamps };
     case 'wellbeing':
       return { ...base, day: item.day, kind: item.kind, ref: item.ref || '', value: item.value | 0, text: item.text || '', ...stamps };
     case 'memories':
@@ -135,6 +140,12 @@ export function fromRow(tbl, row) {
         source: row.source, goal: row.goal, prize: row.prize, moneyPence: row.money_pence, starPence: row.star_pence, jobs: row.jobs, pence: row.pence })
         || { kind: 'star', childId: String(row.child_id || '-'), date: '1970-01-01', name: '', source: '', invalid: true };
       return { ...common, ...rec, ...(row.circle_id ? { circleId: row.circle_id, ownerId: row.user_id } : {}) };
+    }
+    case 'receipts': {
+      const rec = receiptNormalise({ store: row.store, date: typeof row.day === 'string' ? row.day.slice(0, 10) : '', totalPence: row.total_pence,
+        items: (Array.isArray(row.items) ? row.items : []).map((i) => ({ name: i && i.n, quantity: i && i.q, pence: i && i.p })), spendId: row.spend_id || '' })
+        || { store: '', date: '1970-01-01', totalPence: null, items: [], spendId: '', invalid: true };
+      return { ...common, ...rec };
     }
     case 'wellbeing_entries': {
       const day = typeof row.day === 'string' ? row.day.slice(0, 10) : '';

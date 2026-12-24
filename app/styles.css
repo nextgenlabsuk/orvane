@@ -3737,3 +3737,25 @@ html.su-open, html.su-open body { overflow: hidden; }
 .rc-name { margin: 0 0 0 calc(30 * var(--spx)); }
 .rc-name .input { font-size: max(16px, calc(16 * var(--fpx))); }
 .rc-left { text-align: center; margin-top: calc(10 * var(--spx)); }
+/* 0.99.3 saved receipts */
+.shop__pastrc { display: block; margin: calc(-6 * var(--spx)) auto calc(12 * var(--spx)); min-height: calc(36 * var(--px)); font-size: calc(14 * var(--fpx)); }
+.mn-receipts-top { display: flex; justify-content: flex-end; margin: calc(12 * var(--spx)) 0 0; }
+.mn-receipts-top .btn .icon, .rc-empty .btn .icon { width: calc(18 * var(--px)); height: calc(18 * var(--px)); }
+.rc-list { list-style: none; padding: 0; margin: 0; }
+.rc-row { display: flex; align-items: center; gap: calc(12 * var(--spx)); width: 100%; min-height: calc(56 * var(--px)); padding: calc(10 * var(--spx)) calc(12 * var(--spx)); border: 0; border-radius: 14px; background: var(--card-a); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rc-list li + li { margin-top: calc(6 * var(--spx)); }
+.rc-row__ic { display: grid; place-items: center; width: calc(36 * var(--px)); height: calc(36 * var(--px)); border-radius: 11px; background: rgba(var(--blue-rgb), 0.12); color: rgb(var(--blue-rgb)); flex-shrink: 0; }
+.rc-row__ic .icon { width: calc(18 * var(--px)); height: calc(18 * var(--px)); }
+.rc-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--spx)); }
+.rc-row__main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rc-row__main small { color: var(--muted); font-size: calc(13 * var(--fpx)); }
+.rc-row__amt { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rc-item__row { display: flex; align-items: center; gap: calc(10 * var(--spx)); padding: calc(10 * var(--spx)) calc(12 * var(--spx)); min-height: calc(40 * var(--px)); box-sizing: border-box; }
+.rc-vactions { flex-direction: column; align-items: stretch; }
+.rc-vactions .btn .icon { width: calc(18 * var(--px)); height: calc(18 * var(--px)); }
+#rcvBody > .fine .icon { width: calc(14 * var(--px)); height: calc(14 * var(--px)); vertical-align: -2px; }
+/* 0.99.3: four Expenses views (Categories · Transactions · Bills · Receipts): a little tighter, and scrolls sideways if it still can't fit */
+.mn-sub { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.mn-sub::-webkit-scrollbar { display: none; }
+.mn-sub__btn { flex: 1 0 auto; padding: 0 calc(4 * var(--spx)); font-size: calc(13.5 * var(--fpx)); }
+.mn-sub { gap: calc(2 * var(--spx)); }

@@ -6,6 +6,7 @@
 import { setMoneyOwner, bankBalance, balanceChecklist, balanceRecord, payWindow, payToConfirm, markGot, unmarkGot, keepHistory, moneyForecast, payState, spareAfterBudget, pctLabel, spendBreakdown, spendCompare, monthTransactions, cleanBillCat, directDebitsDue, safeToSpend, moneyTimeline, inheritAmounts, BUDGET_CATS, INCOME_FREQS, MAX_SPEND_RECORDS, freqLabel, incomeInRange, monthOverview, nextPay, amountMap, billGroups, budgetMap, budgetSummary, catLabel, cleanPayDay, payCfg, isPayMonth, okDates, billsInRange, dueLabel, formatPence, monthSummary, ordinal, parseAmount, penceToInput, periodFor, periodKeyFor, periodLabel, shiftMonth, spendInRange, suggestedPayDay } from './money-logic.js';
 import { readP, writeP } from './look.js';
 import { trolley } from './shopping-logic.js';
+import { receiptMonths, receiptTotal } from './receipt-logic.js';
 import { getPref, setPref } from './prefs.js';
 
 import { makeSharedDot } from './shared-dot.js';
@@ -21,7 +22,7 @@ export function initMoney(DM) {
   const payKey = () => JSON.stringify(pay());
   let tab = 'overview', month = periodKeyFor(todayStr(), pay()), spendId = '', budgetCat = '', incomeId = '', shownPayDay = payKey();
   let txCat = '', sliceCat = '';                          // 0.66.0: Transactions narrowed to one category; the doughnut slice picked
-  const EXP = ['budget', 'tx', 'bills'];                  // the three Expenses views (budget = Categories)
+  const EXP = ['budget', 'tx', 'bills', 'receipts'];   // 0.99.3: + Receipts                  // the three Expenses views (budget = Categories)
   const range = () => periodFor(month, pay());
   /** Short name for the money month on screen: "December" or "14 Dec – 13 Jan". */
   const pName = () => (!isPayMonth(pay()) ? periodLabel(month, 1).split(' ')[0] : periodLabel(month, pay()));
@@ -100,8 +101,8 @@ export function initMoney(DM) {
   const tabs = () => `<div class="mn-tabs mn-tabs--3" role="tablist" aria-label="Money sections">${[['overview', 'Overview'], ['expenses', 'Expenses'], ['income', 'Income']].map(([k, l]) => {
       const on = k === 'expenses' ? EXP.includes(tab) : tab === k;
       return `<button type="button" role="tab" class="mn-tab${on ? ' is-on' : ''}" aria-selected="${on}" data-action="mn-tab" data-tab="${k}">${l}</button>`; }).join('')}</div>
-    ${EXP.includes(tab) ? `<div class="mn-sub" role="tablist" aria-label="Expenses">${[['budget', 'Categories'], ['tx', 'Transactions'], ['bills', 'Bills']].map(([k, l]) =>
-      `<button type="button" role="tab" class="mn-sub__btn${tab === k ? ' is-on' : ''}" aria-selected="${tab === k}" data-action="mn-tab" data-tab="${k}">${l}${k !== 'bills' ? ' <span class="mn-pro" aria-label="Premium">★</span>' : ''}</button>`).join('')}</div>` : ''}`;
+    ${EXP.includes(tab) ? `<div class="mn-sub" role="tablist" aria-label="Expenses">${[['budget', 'Categories'], ['tx', 'Transactions'], ['bills', 'Bills'], ['receipts', 'Receipts']].map(([k, l]) =>
+      `<button type="button" role="tab" class="mn-sub__btn${tab === k ? ' is-on' : ''}" aria-selected="${tab === k}" data-action="mn-tab" data-tab="${k}">${l}${k === 'budget' || k === 'tx' ? ' <span class="mn-pro" aria-label="Premium">★</span>' : ''}</button>`).join('')}</div>` : ''}`;
   /** The view Expenses opens on: the last one used, else Categories with Premium and Bills without. */
   const expDefault = () => { const v = getPref('mnExpView'); return EXP.includes(v) ? v : Entitlements.has('budgeting') ? 'budget' : 'bills'; };
   const monthNav = () => `<div class="mn-month"><button type="button" class="icon-btn" data-action="mn-month" data-n="-1" aria-label="Previous month"><svg class="icon" style="transform:scaleX(-1)"><use href="#i-chevron"/></svg></button>
@@ -383,9 +384,28 @@ export function initMoney(DM) {
       ${t.due.length ? `<section class="section mn-sec--txdue"><div class="section__head"><h2>Still due<span class="hh-count">${t.due.length}</span></h2><span class="mn-txdue__total">${esc(formatPence(t.dueTotal))} left to pay</span></div><ul class="mn-txs">${t.due.map(row).join('')}</ul></section>` : ''}`;
   }
 
+  /* 0.99.3: receipts saved by Scan a receipt (newest first, by month). Tapping one opens it (js/receipt.js). Shown to anyone who
+     has some, so receipts scanned while on Premium stay readable; scanning itself is Premium. */
+  function receiptsHtml() {
+    const months = receiptMonths(Store.state.receipts || []);
+    if (!months.length) return `<div class="card hh-empty rc-empty"><div class="empty__art">${icon('receipt')}</div><h3>No receipts yet</h3>
+        <p>Scan a receipt from your shopping list and it’s kept here: the shop, the total and everything you bought.</p>
+        <button type="button" class="btn btn--primary" data-action="receipt-scan">${icon('receipt')} Scan a receipt</button></div>`;
+    return `<div class="mn-receipts-top"><button type="button" class="btn btn--sm btn--primary" data-action="receipt-scan">${icon('receipt')} Scan a receipt</button></div>` + months.map((m) => `<section class="section mn-sec--receipts">
+        <div class="section__head"><h2>${esc(m.label)}<span class="hh-count">${m.count}</span></h2><span class="mn-txdue__total">${esc(formatPence(m.total))}</span></div>
+        <ul class="mn-txs rc-list">${m.list.map((r) => { const t = receiptTotal(r); return `<li><button type="button" class="rc-row" data-action="receipt-open" data-id="${esc(r.id)}">
+          <span class="rc-row__ic" aria-hidden="true">${icon('receipt')}</span>
+          <span class="rc-row__main"><strong>${esc(r.store || 'Receipt')}</strong><small>${esc(niceDate(r.date))} · ${r.items.length} ${r.items.length === 1 ? 'item' : 'items'}</small></span>
+          <span class="rc-row__amt">${t !== null ? esc(formatPence(t)) : ''}</span></button></li>`; }).join('')}</ul></section>`).join('')
+      + `<p class="fine mn-note">Receipts are private to your account. The photo isn’t kept, only what was read from it.</p>`;
+  }
+
+  // 0.99.3: other screens (Shopping's "Past receipts") can open a Money view
+  window.addEventListener('hivora:money-tab', (e) => { const t = e.detail && e.detail.tab; if (EXP.includes(t)) { tab = t; setPref('mnExpView', t); DM.views.renderAll(); } });
+
   function render(host) {
     if (payKey() !== shownPayDay) { shownPayDay = payKey(); month = periodKeyFor(todayStr(), pay()); }
-    host.innerHTML = `${tabs()}<div class="mn-page" data-tab="${tab}">${tab === 'overview' ? overviewHtml() : tab === 'income' ? incomeHtml() : tab === 'bills' ? billsHtml() : tab === 'tx' ? txHtml() : budgetHtml()}</div>`;   // .mn-page: each tab's own rearrangeable layout (pagewidgets.js)
+    host.innerHTML = `${tabs()}<div class="mn-page" data-tab="${tab}">${tab === 'overview' ? overviewHtml() : tab === 'income' ? incomeHtml() : tab === 'bills' ? billsHtml() : tab === 'tx' ? txHtml() : tab === 'receipts' ? receiptsHtml() : budgetHtml()}</div>`;   // .mn-page: each tab's own rearrangeable layout (pagewidgets.js)
   }
   DM.registerRoute('money', { render });
 

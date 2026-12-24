@@ -7,10 +7,10 @@
    The photo itself is never stored.
    ========================================================================== */
 import { session } from './session.js';
-import { matchReceipt, toListItems, listNameFor, gbp, fitSize } from './receipt-logic.js';
+import { matchReceipt, toListItems, listNameFor, gbp, fitSize, normaliseReceipt, receiptTotal } from './receipt-logic.js';
 import { LIMITS, cleanItems, uniqueName } from './shoplists-logic.js';
 import { getPref, setPref } from './prefs.js';
-import { trolley } from './shopping-logic.js';
+import { trolley, guessCategory } from './shopping-logic.js';
 
 export function initReceipt(DM) {
   const { Store, Account, UI, Modal } = DM;
@@ -22,6 +22,11 @@ export function initReceipt(DM) {
   btn.type = 'button'; btn.className = 'btn btn--sm btn--ghost shop__scan'; btn.dataset.action = 'receipt-scan';
   btn.innerHTML = `${icon('receipt')}<span>Scan a receipt</span>`;
   sort.after(btn);
+  // 0.99.3: past receipts live in Money › Expenses › Receipts
+  const past = document.createElement('button');
+  past.type = 'button'; past.className = 'link-btn shop__pastrc'; past.dataset.action = 'receipt-list'; past.textContent = 'Past receipts';
+  btn.after(past);
+  const vBody = $('#rcvBody'); let viewId = '';
 
   // st.mode: 'reading' | 'review' | 'error'
   let st = { mode: 'reading', receipt: null, matches: [], keep: [], tick: true, save: false, listName: '', spend: false, error: '', used: null, limit: null };
@@ -143,17 +148,65 @@ export function initReceipt(DM) {
         if (rec) { said.push(`saved as “${name}”`); undo.push(() => Store.remove('shoplists', rec.id)); }
       }
     }
+    let spendId = '';
     if (st.spend && r.totalPence > 0) {
       const rec = Store.add('household', { kind: 'spend', title: cleanText(r.store, 40) || 'Shopping', text: '', pence: r.totalPence, date: todayStr(), cat: 'food' });
       if (rec) {
+        spendId = rec.id;
         said.push(`${gbp(r.totalPence)} logged`); setPref('receiptSeen', { key: st.key, day: todayStr() });
         const t = trolley(Store.state.shopping); if (t.count) setPref('shopPaid', { key: t.key, pence: r.totalPence, day: todayStr() });
         undo.push(() => Store.remove('household', rec.id));
       }
     }
+    // 0.99.3: the receipt itself is always kept (as text, never the photo) in Money › Expenses › Receipts
+    const saved = normaliseReceipt({ store: r.store, date: todayStr(), totalPence: r.totalPence, items, spendId });
+    if (saved && Store.state.receipts) {
+      const rec = Store.add('receipts', saved);
+      said.push('kept in Receipts'); undo.push(() => Store.remove('receipts', rec.id));
+    }
     Modal.close('m-receipt'); st.receipt = null;
     DM.views.renderAll();
     UI.toast(said.length ? `Receipt: ${said.join(' · ')}` : 'Nothing changed', said.length ? { action: { label: 'Undo', fn: () => { undo.forEach((f) => f()); DM.views.renderAll(); } } } : undefined);
+  }
+
+  /* ---- 0.99.3: one saved receipt ---- */
+  const niceDay = (d) => { try { const [y, m, dd] = d.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); } catch (_) { return d; } };
+  function drawView() {
+    const r = viewId && Store.get('receipts', viewId);
+    if (!r || !vBody) { Modal.close('m-rcview'); return; }
+    const t = receiptTotal(r);
+    const spend = r.spendId && Store.get('household', r.spendId);
+    $('#rcvTitle').textContent = r.store || 'Receipt';
+    vBody.innerHTML = `<p class="rc-sum"><strong>${esc(niceDay(r.date))}</strong>${t !== null ? ` · ${esc(gbp(t))}` : ''} · ${r.items.length} ${r.items.length === 1 ? 'item' : 'items'}</p>
+      ${spend ? `<p class="fine">${icon('check')} Logged in Money as ${esc(gbp(spend.pence))} spending.</p>` : ''}
+      <ul class="rc-items">${r.items.map((it) => `<li class="rc-item"><div class="rc-item__row"><span class="rc-item__name">${esc(it.name)}${it.quantity > 1 ? ` <span class="shop__qty">×${it.quantity}</span>` : ''}</span><span class="rc-item__p">${it.pence !== null ? esc(gbp(it.pence)) : ''}</span></div></li>`).join('')}</ul>
+      <div class="sheet__actions rc-vactions">
+        <button type="button" class="btn btn--primary" data-action="receipt-reshop">${icon('basket')} Add all to shopping list</button>
+        <button type="button" class="btn btn--ghost" data-action="receipt-savelist">${icon('list')} Save as a list</button>
+        <button type="button" class="btn btn--ghost btn--danger" data-action="receipt-delete">${icon('trash')} Delete receipt</button>
+      </div>`;
+  }
+  function openView(id) { viewId = id; drawView(); Modal.open('m-rcview'); }
+  function reshop() {
+    const r = Store.get('receipts', viewId); if (!r) return;
+    const open = new Set(Store.state.shopping.filter((s) => !s.checked).map((s) => s.name.toLowerCase()));
+    const ids = [];
+    r.items.forEach((it) => { if (open.has(it.name.toLowerCase())) return; open.add(it.name.toLowerCase()); ids.push(Store.add('shopping', { name: it.name, quantity: it.quantity > 1 ? String(it.quantity) : '', category: guessCategory(it.name), checked: false }).id); });
+    Modal.close('m-rcview'); DM.views.renderAll();
+    UI.toast(ids.length ? `Added ${ids.length} to your shopping list` : 'Everything is already on your list', ids.length ? { action: { label: 'Undo', fn: () => { ids.forEach((id) => Store.remove('shopping', id)); DM.views.renderAll(); } } } : undefined);
+  }
+  function saveList() {
+    const r = Store.get('receipts', viewId); if (!r) return;
+    if (Store.state.shoplists.length >= LIMITS.lists) { UI.toast(`You can keep up to ${LIMITS.lists} saved lists. Delete one first.`); return; }
+    const [y, m, d] = r.date.split('-').map(Number);
+    const name = uniqueName(listNameFor(r.store, new Date(y, m - 1, d)), Store.state.shoplists);
+    const rec = Store.add('shoplists', { name, items: cleanItems(toListItems(r.items)) });
+    Modal.close('m-rcview'); DM.views.renderAll();
+    UI.toast(`Saved as “${name}”`, { action: { label: 'Undo', fn: () => { Store.remove('shoplists', rec.id); DM.views.renderAll(); } } });
+  }
+  function del() {
+    const r = Store.remove('receipts', viewId); Modal.close('m-rcview'); viewId = ''; DM.views.renderAll();
+    if (r) UI.toast('Receipt deleted', { action: { label: 'Undo', fn: () => { Store.restore('receipts', r.item, r.index); DM.views.renderAll(); } } });
   }
 
   const pick = () => { file.value = ''; file.click(); };
@@ -167,6 +220,15 @@ export function initReceipt(DM) {
     },
     'receipt-again': () => pick(),
     'receipt-done': () => done(),
+    'receipt-open': (el) => { if (el.dataset.id) openView(el.dataset.id); },
+    'receipt-reshop': () => reshop(),
+    'receipt-savelist': () => saveList(),
+    'receipt-delete': () => del(),
+    'receipt-list': () => {
+      if (Modal.isOpen && Modal.isOpen('m-shopping')) Modal.close('m-shopping');
+      window.dispatchEvent(new CustomEvent('hivora:money-tab', { detail: { tab: 'receipts' } }));
+      location.hash = '#/money';
+    },
     'receipt-premium': () => { Modal.close('m-receipt'); setTimeout(() => DM.views.openPremium('receipt-scan'), 260); },
   });
 }

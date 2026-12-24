@@ -3,9 +3,10 @@
    Bills are reminders of kind "bill"; each can have an optional amount, kept as a small
    household_info record (see money-logic.js). Local-first and private to the signed-in person.
    ========================================================================== */
-import { setMoneyOwner, bankBalance, balanceChecklist, balanceRecord, payWindow, payToConfirm, markGot, unmarkGot, keepHistory, moneyForecast, payState, spareAfterBudget, pctLabel, spendBreakdown, spendCompare, monthTransactions, cleanBillCat, directDebitsDue, safeToSpend, moneyTimeline, inheritAmounts, BUDGET_CATS, INCOME_FREQS, MAX_SPEND_RECORDS, freqLabel, incomeInRange, monthOverview, nextPay, amountMap, billGroups, budgetMap, budgetSummary, catLabel, cleanPayDay, payCfg, isPayMonth, okDates, billsInRange, dueLabel, formatPence, monthSummary, ordinal, parseAmount, penceToInput, periodFor, periodKeyFor, periodLabel, shiftMonth, spendInRange, suggestedPayDay } from './money-logic.js';
+import { ddDue, setMoneyOwner, bankBalance, balanceChecklist, balanceRecord, payWindow, payToConfirm, markGot, unmarkGot, keepHistory, moneyForecast, payState, spareAfterBudget, pctLabel, spendBreakdown, spendCompare, monthTransactions, cleanBillCat, directDebitsDue, safeToSpend, moneyTimeline, inheritAmounts, BUDGET_CATS, INCOME_FREQS, MAX_SPEND_RECORDS, freqLabel, incomeInRange, monthOverview, nextPay, amountMap, billGroups, budgetMap, budgetSummary, catLabel, cleanPayDay, payCfg, isPayMonth, okDates, billsInRange, dueLabel, formatPence, monthSummary, ordinal, parseAmount, penceToInput, periodFor, periodKeyFor, periodLabel, shiftMonth, spendInRange, suggestedPayDay } from './money-logic.js';
 import { readP, writeP } from './look.js';
 import { trolley } from './shopping-logic.js';
+import { addDays } from './household-logic.js';
 import { receiptMonths, receiptTotal } from './receipt-logic.js';
 import { getPref, setPref } from './prefs.js';
 
@@ -35,11 +36,11 @@ export function initMoney(DM) {
    *  so a repeat that isn't created yet shows on its date in that pay month). */
   function billRow(x, amounts, today) {
     const b = x.bill, date = x.date || b.date, a = amounts.get(b.id);
-    const isPaid = x.backfill || (!x.projected && b.done), real = !x.projected;
+    const isPaid = x.backfill || (!x.projected && b.done) || ddDue(a, { ...x, date }, today), real = !x.projected;   // 0.100.2: a direct debit is paid from midnight on its day
     const st = isPaid ? 'paid' : date < today ? 'overdue' : 'open';
-    const meta = isPaid ? `<span class="mn-paidtag">${icon('check')}Paid</span> · ${x.backfill ? 'before you added it · ' : 'was due '}${esc(niceDate(date))}`
+    const meta = isPaid ? `<span class="mn-paidtag">${icon('check')}Paid</span> · ${x.backfill ? 'before you added it · ' : !b.done && !x.backfill ? 'went out ' : 'was due '}${esc(niceDate(date))}`
       : `${esc(dueLabel(date, today))} · ${esc(niceDate(date))}${x.projected ? ' · Repeats' : ''}`;
-    const btn = !real ? '' : b.done
+    const btn = !real || (isPaid && !b.done) ? '' : b.done
       ? `<button type="button" class="mn-markpaid mn-markpaid--undo" data-action="mn-paid" aria-label="Mark ${esc(b.title)} as not paid">Undo</button>`
       : `<button type="button" class="mn-markpaid" data-action="mn-paid" aria-label="Mark ${esc(b.title)} as paid">Mark paid</button>`;
     return `<li class="mn-row mn-row--bill mn-row--${st}${real ? '' : ' mn-row--repeat'}" data-id="${esc(b.id)}">
@@ -169,6 +170,14 @@ export function initMoney(DM) {
   }
 
   /** 0.47.0: pay and bills for the money month on one list, in date order, with a running total. */
+  /** 0.100.2: bank holidays (Christmas…) move money a day or two early. Pay expected or a bill due in the next 7 days gets
+   *  a one-tap "Arrived early" / "Paid early". A bill Hivora only works out (a repeat not made yet) can't be ticked. */
+  function earlyBtn(r, today) {
+    if (!(r.date > today && r.date <= addDays(today, 7))) return '';
+    if (r.type === 'in' && r.state === 'expected') return `<button type="button" class="mn-early" data-action="mn-pay-got" aria-label="${esc(r.title)} arrived early">${icon('check')} Arrived early</button>`;
+    if (r.type === 'out' && !r.paid && !r.projected) return `<button type="button" class="mn-early" data-action="mn-paid" aria-label="${esc(r.title)} paid early">${icon('check')} Paid early</button>`;
+    return '';
+  }
   function timelineHtml(items, amounts, today, st) {
     const tl = moneyTimeline(items, Store.state.reminders, amounts, month, pay(), today, true);   // 0.96.0: logged spending always counts
     if (!tl.rows.length) return '';
@@ -187,7 +196,7 @@ export function initMoney(DM) {
           <span class="mn-tl__date"><b>${esc(String(Number(r.date.slice(8, 10))))}</b><small>${esc(niceDate(r.date).split(' ')[0].replace(',', ''))}</small></span>
           <span class="mn-tl__main"><span class="mn-tl__title">${esc(r.title)}</span><span class="mn-tl__meta">${r.paid ? `${icon('check')}` : ''}${esc(st)}${r.type === 'out' && r.dd ? ' · Direct debit' : ''}</span></span>
           <span class="mn-tl__amts"><span class="mn-tl__amt">${amt}</span>${r.balance == null ? '' : `<small class="mn-tl__bal${r.balance < 0 ? ' is-neg' : ''}${r.forecast ? ' is-forecast' : ''}">${r.balance < 0 ? '-' : ''}${esc(formatPence(Math.abs(r.balance)))} ${r.forecast ? 'by then' : 'now'}</small>`}</span>
-        </button></li>`;
+        </button>${earlyBtn(r, today)}</li>`;
     };
     const past = tl.rows.filter((r) => r.past), rest = tl.rows.filter((r) => !r.past);
     const showToday = today >= tl.from && today <= tl.to;
@@ -294,7 +303,7 @@ export function initMoney(DM) {
       <div class="mn-actions"><button type="button" class="btn btn--primary" data-action="mn-income-new">${icon('plus')} Add pay</button></div>
       ${inc.length ? `<section class="section mn-sec--pay"><div class="section__head"><h2>Your pay<span class="hh-count">${inc.length}</span></h2></div><ul class="hh-list">${inc.map((i) => `<li class="mn-row" data-id="${esc(i.id)}"><button type="button" class="mn-row__main" data-action="mn-income-edit" aria-label="Edit ${esc(i.title)}"><span class="mn-row__title">${esc(i.title)}${sharedDot(i)}</span><span class="mn-row__meta">${esc(freqLabel(i.freq))} · from ${esc(niceDate(i.date))}</span></button><span class="mn-amt mn-amt--static mn-amt--in">+${esc(formatPence(i.pence))}</span></li>`).join('')}</ul></section>`
         : `<div class="empty mn-sec--pay"><div class="empty__art">${icon('wallet')}</div><h3>No pay added yet</h3><p>Add your wages, benefits or any money that comes in. Hivora works out when it lands each month.</p></div>`}
-      ${month_.length ? `<section class="section mn-sec--landing"><div class="section__head"><h2>Landing in ${esc(pName())}</h2></div><ul class="hh-list">${month_.map((p) => `<li class="mn-row mn-pay is-${p.state}" data-id="${esc(p.id)}" data-date="${esc(p.date)}"><button type="button" class="mn-row__main" data-action="mn-pay-open" aria-label="${esc(p.title)}, ${esc(niceDate(p.date))}: ${esc(PAY_WORD[p.state])}. Tap to confirm or change"><span class="mn-row__title">${esc(p.title)}</span><span class="mn-row__meta"><span class="mn-paytag mn-paytag--${p.state}">${esc(PAY_WORD[p.state])}</span> · ${esc(niceDate(p.date))}${p.state === 'in' && p.on && p.on !== p.date ? ` (arrived ${esc(shortD(p.on))})` : ''}</span></button><span class="mn-amt mn-amt--static mn-amt--in">${p.state === 'missed' ? `<s>+${esc(formatPence(p.planned))}</s>` : `+${esc(formatPence(p.pence))}`}</span></li>`).join('')}</ul></section>` : ''}
+      ${month_.length ? `<section class="section mn-sec--landing"><div class="section__head"><h2>Landing in ${esc(pName())}</h2></div><ul class="hh-list">${month_.map((p) => `<li class="mn-row mn-pay is-${p.state}" data-id="${esc(p.id)}" data-date="${esc(p.date)}"><button type="button" class="mn-row__main" data-action="mn-pay-open" aria-label="${esc(p.title)}, ${esc(niceDate(p.date))}: ${esc(PAY_WORD[p.state])}. Tap to confirm or change"><span class="mn-row__title">${esc(p.title)}</span><span class="mn-row__meta"><span class="mn-paytag mn-paytag--${p.state}">${esc(PAY_WORD[p.state])}</span> · ${esc(niceDate(p.date))}${p.state === 'in' && p.on && p.on !== p.date ? ` (arrived ${esc(shortD(p.on))})` : ''}</span></button><span class="mn-amt mn-amt--static mn-amt--in">${p.state === 'missed' ? `<s>+${esc(formatPence(p.planned))}</s>` : `+${esc(formatPence(p.pence))}`}</span>${(() => { const b = earlyBtn({ type: 'in', state: p.state, date: p.date, title: p.title }, todayStr()); return b ? `<span class="mn-break" aria-hidden="true"></span>${b}` : ''; })()}</li>`).join('')}</ul></section>` : ''}
       <p class="fine mn-note">A monthly pay on the 31st lands on the last day of shorter months.</p>`;
   }
 

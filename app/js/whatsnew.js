@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.99.4', title: 'In the kitchen', lines: ['Shopping › In the kitchen: what you tick off lands here. Tap − as you use things up.', 'When something runs out, one tap puts it back on your list. Shared with your partner.'] },
   { v: '0.99.3', title: 'Your receipts', lines: ['Scanned receipts are now kept in Money › Expenses › Receipts, private to you.', 'Open one to see every item, add it all to your list again or save it as a list.'] },
   { v: '0.99.2', title: 'Scan a receipt', lines: ['Premium: in Shopping, tap Scan a receipt and snap your shop receipt.', 'Hivora ticks off what you bought, can save it as a list and logs what you paid.'] },
   { v: '0.99.0', title: 'Hivora AI is now Premium', lines: ['The AI assistant is now part of Premium, along with Budget and Plan my week.', 'Shared Premium counts: if your partner has Premium, you get the assistant too.'] },

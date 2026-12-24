@@ -54,6 +54,8 @@ const APP_SHELL = [
   './js/nudge-logic.js',
   './js/receipt.js',
   './js/receipt-logic.js',
+  './js/stock.js',
+  './js/stock-logic.js',
   './js/uiscale.js',
   './js/admin.js',
   './js/preview.js',

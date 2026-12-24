@@ -21,7 +21,7 @@ import { normalise as helperNormalise } from './helpers-logic.js';
 const iso = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toISOString(); };
 
 /** Household kinds that are shared with a partner automatically. Pay (income) and bill amounts are shared one item at a time, never automatically; budgets and spending are never shared. */
-export const SHARED_KINDS = ['note', 'date', 'chore'];
+export const SHARED_KINDS = ['note', 'date', 'chore', 'stock'];   // 0.99.4: Kitchen stock is shared like chores (needs migration 039)
 export const SYNC_COLLECTIONS = ['tasks', 'reminders', 'shopping', 'shoplists', 'routines', 'household', 'meals', 'helpers', 'wellbeing', 'memories', 'notifications', 'receipts'];
 
 export function tableFor(col, item) {

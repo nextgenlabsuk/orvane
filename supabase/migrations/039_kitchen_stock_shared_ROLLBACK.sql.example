@@ -1,0 +1,20 @@
+-- Reverses 039_kitchen_stock_shared.sql: puts back 023's household_info policies (stock no longer shared; rows stay, a partner just stops seeing them).
+
+drop policy if exists household_info_select on public.household_info;
+drop policy if exists household_info_insert on public.household_info;
+drop policy if exists household_info_update on public.household_info;
+create policy household_info_select on public.household_info for select to authenticated
+  using (user_id = auth.uid() or (circle_id is not null and circle_id = (select public.my_circle_id())
+         and (category in ('note', 'date', 'chore', 'income') or (category = 'amount' and public.dm_bill_shared(label, circle_id)))));
+create policy household_info_insert on public.household_info for insert to authenticated
+  with check (user_id = auth.uid() and (circle_id is null or (circle_id = (select public.my_circle_id())
+         and (category in ('note', 'date', 'chore', 'income') or (category = 'amount' and public.dm_bill_shared(label, circle_id))))));
+create policy household_info_update on public.household_info for update to authenticated
+  using (user_id = auth.uid() or (circle_id is not null and circle_id = (select public.my_circle_id())
+         and (category in ('note', 'date', 'chore', 'income') or (category = 'amount' and public.dm_bill_shared(label, circle_id)))))
+  with check (
+    (user_id = auth.uid() and (circle_id is null or (circle_id = (select public.my_circle_id())
+         and (category in ('note', 'date', 'chore', 'income') or (category = 'amount' and public.dm_bill_shared(label, circle_id))))))
+    or (circle_id is not null and circle_id = (select public.my_circle_id())
+         and (category in ('note', 'date', 'chore', 'income') or (category = 'amount' and public.dm_bill_shared(label, circle_id))))
+  );

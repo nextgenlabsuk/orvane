@@ -6,7 +6,9 @@
      chore  label = title, value = JSON {e: every, u: due, l: last done, x: done(1), t: note}
    ========================================================================== */
 
-export const KINDS = ['note', 'date', 'chore', 'amount', 'budget', 'spend', 'income', 'balance'];   // 0.72.0 balance: the bank balance you typed (private, never shared)
+import { SHOP_CATEGORY_KEYS } from './shopping-logic.js';
+
+export const KINDS = ['note', 'date', 'chore', 'amount', 'budget', 'spend', 'income', 'balance', 'stock'];   // 0.99.4 stock: Kitchen stock, label = item, value = {n: how many, c: aisle}   // 0.72.0 balance: the bank balance you typed (private, never shared)
 export const INCOME_FREQ = ['monthly', 'fourweekly', 'fortnightly', 'weekly', 'once'];
 export const SPEND_CATS = ['food', 'bills', 'transport', 'home', 'kids', 'fun', 'health', 'other'];
 export const DATE_REPEATS = [['', 'Doesn’t repeat'], ['yearly', 'Every year'], ['monthly', 'Every month']];
@@ -81,8 +83,11 @@ const balanceJson = (item) => {
 };
 
 /* ---- storage form ⇄ cloud row ---- */
+const stockCount = (n) => (Number.isInteger(n) ? Math.max(0, Math.min(999, n)) : 0);
+const stockCat = (c) => (SHOP_CATEGORY_KEYS.includes(c) ? c : 'other');
 export function encode(item) {
   if (item.kind === 'note') return clean(item.text, LIMITS.value);
+  if (item.kind === 'stock') return JSON.stringify({ n: stockCount(item.count), c: stockCat(item.cat) });
   if (item.kind === 'amount' && (item.dd || (item.bc && item.bc !== 'bills' && SPEND_CATS.includes(item.bc)))) {   // 0.48.0: dd = paid by direct debit (ticks itself on the due date)
     return JSON.stringify({ a: Number.isInteger(item.pence) ? item.pence : 0, ...(item.dd ? { dd: 1 } : {}), ...(item.bc && item.bc !== 'bills' && SPEND_CATS.includes(item.bc) ? { c: item.bc } : {}) });   // 0.53.0: c = budget category
   }
@@ -110,6 +115,7 @@ export function encode(item) {
 }
 export function decode(kind, value) {
   if (kind === 'note') return { text: clean(value, LIMITS.value) };
+  if (kind === 'stock') { try { const j = JSON.parse(value); return { text: '', count: stockCount(j && j.n), cat: stockCat(j && j.c) }; } catch (_) { return { text: '', count: 0, cat: 'other' }; } }
   if (kind === 'balance') { try { const j = JSON.parse(value); const c = cleanBalance({ pence: j && j.a, at: j && j.t, day: j && j.d, unpaid: j && j.u, ahead: j && j.p }); return c || { pence: 0, at: '', day: '', unpaid: [], ahead: [] }; } catch (_) { return { pence: 0, at: '', day: '', unpaid: [], ahead: [] }; } }
   if (kind === 'income') { try { const j = JSON.parse(value); return { pence: Number.isInteger(j && j.a) && j.a >= 0 && j.a <= 99999999 ? j.a : 0, freq: INCOME_FREQ.includes(j && j.f) ? j.f : 'monthly', date: isDate(j && j.d) ? j.d : '', ...gotFrom(j) }; } catch (_) { return { pence: 0, freq: 'monthly', date: '' }; } }
   if (kind === 'spend') { try { const j = JSON.parse(value); return { pence: Number.isInteger(j && j.a) && j.a >= 0 && j.a <= 99999999 ? j.a : 0, date: isDate(j && j.d) ? j.d : '', cat: SPEND_CATS.includes(j && j.c) ? j.c : 'other' }; } catch (_) { return { pence: 0, date: '', cat: 'other' }; } }
@@ -126,6 +132,7 @@ export function normalise(raw) {
   const title = clean(raw.title, LIMITS.title).replace(/\n/g, ' ');
   if (!title) return null;
   if (raw.kind === 'income') return Number.isInteger(raw.pence) && raw.pence > 0 && raw.pence <= 99999999 && isDate(raw.date) ? { kind: 'income', title, text: '', pence: raw.pence, freq: INCOME_FREQ.includes(raw.freq) ? raw.freq : 'monthly', date: raw.date, ...(() => { const c = cleanGot(raw.got, raw.gotTo); return { ...(Object.keys(c.got).length ? { got: c.got } : {}), ...(c.gotTo ? { gotTo: c.gotTo } : {}) }; })() } : null;
+  if (raw.kind === 'stock') return { kind: 'stock', title, text: '', count: stockCount(raw.count), cat: stockCat(raw.cat) };
   if (raw.kind === 'balance') { const c = cleanBalance(raw); return c ? { kind: 'balance', title, text: '', ...c } : null; }
   if (raw.kind === 'spend') return Number.isInteger(raw.pence) && raw.pence > 0 && raw.pence <= 99999999 && isDate(raw.date) ? { kind: 'spend', title, text: '', pence: raw.pence, date: raw.date, cat: SPEND_CATS.includes(raw.cat) ? raw.cat : 'other' } : null;
   if (raw.kind === 'budget') return SPEND_CATS.includes(title) && Number.isInteger(raw.pence) && raw.pence > 0 && raw.pence <= 99999999 ? { kind: 'budget', title, text: '', pence: raw.pence } : null;

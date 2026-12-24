@@ -3796,6 +3796,27 @@ html.su-open, html.su-open body { overflow: hidden; }
 .sti__name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .sti__name small { display: block; font-weight: 500; color: var(--muted); font-size: calc(12 * var(--fpx)); }
 
+/* ---------- 0.100.3 Find duplicates ---------- */
+.dup { margin-bottom: calc(12 * var(--spx)); padding: calc(14 * var(--spx)) calc(16 * var(--spx)); }
+.dup__kind { margin: 0; font-size: calc(12 * var(--fpx)); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.dup__title { margin: calc(2 * var(--spx)) 0 calc(6 * var(--spx)); font-size: calc(18 * var(--fpx)); overflow-wrap: anywhere; }
+.dup__list { list-style: none; margin: 0; padding: 0; }
+.dup__item { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--spx)); padding: calc(10 * var(--spx)) 0; border-top: 1px solid var(--line); }
+.dup__text { flex: 1 1 calc(180 * var(--px)); min-width: 0; }
+.dup__text strong { display: block; overflow-wrap: anywhere; }
+.dup__text small { display: block; color: var(--muted); font-size: calc(13 * var(--fpx)); margin-top: calc(2 * var(--spx)); }
+.dup__old { display: inline-block; margin-left: calc(6 * var(--spx)); padding: 0 calc(6 * var(--spx)); border-radius: 999px; background: rgba(var(--blue-rgb), 0.15); font-size: calc(11 * var(--fpx)); font-weight: 700; vertical-align: middle; }
+.dup__del { gap: calc(4 * var(--spx)); color: #b91c1c; }
+:root[data-theme="dark"] .dup__del { color: #fca5a5; }
+.dup__del .icon { width: calc(15 * var(--px)); height: calc(15 * var(--px)); }
+.dup-none { display: flex; gap: calc(10 * var(--spx)); align-items: flex-start; padding: calc(16 * var(--spx)); }
+.dup-none p { margin: 0; }
+.dup-none .icon { flex: none; width: calc(22 * var(--px)); height: calc(22 * var(--px)); color: #059669; }
+.dup-nudge { display: flex; align-items: center; gap: calc(10 * var(--spx)); margin-bottom: calc(12 * var(--spx)); padding: calc(12 * var(--spx)) calc(14 * var(--spx)); color: var(--text); text-decoration: none; border: 1px solid rgba(217, 119, 6, 0.45); background: rgba(217, 119, 6, 0.08); }
+.dup-nudge > span { flex: 1; min-width: 0; }
+.dup-nudge strong { display: block; }
+.dup-nudge small { display: block; color: var(--muted); font-size: calc(13 * var(--fpx)); }
+.dup-nudge .icon { flex: none; width: calc(20 * var(--px)); height: calc(20 * var(--px)); }
 /* ---------- 0.100.2 Arrived early / Paid early (bank holidays) ---------- */
 .mn-early { display: inline-flex; align-items: center; gap: calc(4 * var(--spx)); margin: 0 0 calc(8 * var(--spx)) calc(56 * var(--spx)); min-height: calc(34 * var(--px)); padding: 0 calc(12 * var(--spx)); border: 1px solid rgba(var(--blue-rgb), 0.45); border-radius: 999px; background: rgba(var(--blue-rgb), 0.1); color: var(--text); font: inherit; font-size: calc(13 * var(--fpx)); font-weight: 650; cursor: pointer; }
 .mn-early .icon { width: calc(14 * var(--px)); height: calc(14 * var(--px)); }

@@ -5,6 +5,7 @@
 import { countRaw, droppedNote, trimmedNote, fitContext, outputTokensFor, groupMoves, appendNotes, undatedNote } from "./trust.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { getProvider, ProviderError } from "./providers.ts";
+import { checkImage, parseReceiptJson, RECEIPT_SCHEMA, receiptPrompt, sanitizeReceipt } from "./receipt.ts";
 import {
   aiAllowed, assignRefs, buildContext, buildSystemPrompt, clampHistory, dailyLimitFor, decodeHousehold, estimateTokens, fitHistory, nextResetUtc, sanitizeAiSettings, formatWeather, markConflicts, parseModelJson, PLAN_LIMITS, sanitizeMemorySuggestions, sanitizeProposals, todayIn, type HabitDef, type HomeItem, type Item,
 } from "./logic.ts";
@@ -28,7 +29,7 @@ Deno.serve(async (req) => {
   if (uErr || !u?.user) return json({ error: "unauthorised" }, 401);
   const userId = u.user.id;
 
-  let body: { message?: unknown; conversationId?: unknown; action?: unknown };
+  let body: { message?: unknown; conversationId?: unknown; action?: unknown; image?: unknown; mime?: unknown };
   try { body = await req.json(); } catch (_) { return json({ error: "bad_request" }, 400); }
   const db = createClient(url, service, { auth: { persistSession: false } });
   // Central limits (admin-only table). If it can't be read, the built-in defaults apply — never "unlimited".
@@ -42,6 +43,47 @@ Deno.serve(async (req) => {
     if (!aiAllowed(pl)) return json({ plan: pl, locked: true, used: 0, limit: 0, resetsAt: nextResetUtc() });
     const row = Array.isArray(st) ? st[0] : st;
     return json({ plan: pl, locked: false, used: row?.used ?? 0, limit: dailyLimitFor(pl, cfg), resetsAt: nextResetUtc() });
+  }
+
+  // 0.99.2: read a receipt photo. Premium only, needs the AI agreement, uses one AI message from today's allowance.
+  // The photo goes to the AI and is not stored; only the tidy item list, store name and total come back.
+  if (body.action === "receipt") {
+    const img = checkImage(body.image, body.mime);
+    if (!img) return json({ error: "bad_image" }, 400);
+    const rp = getProvider(Deno.env, true);
+    if (!rp) return json({ error: "ai_not_configured" }, 503);
+    const [{ data: rprefs }, { data: rprem }] = await Promise.all([
+      db.from("user_preferences").select("ai_consent_at").eq("user_id", userId).maybeSingle(),
+      db.rpc("is_premium", { p_user: userId }),
+    ]);
+    const rplan: "free" | "premium" = rprem === true ? "premium" : "free";
+    if (!aiAllowed(rplan)) return json({ error: "premium_required", plan: rplan }, 403);
+    if (!rprefs?.ai_consent_at) return json({ error: "consent_required" }, 403);
+    const rlimit = dailyLimitFor(rplan, cfg);
+    const { data: rb, error: rbErr } = await db.rpc("dm_ai_reserve", { p_user: userId, p_limit: rlimit });
+    if (rbErr) return json({ error: "server_error" }, 500);
+    const rrow = Array.isArray(rb) ? rb[0] : rb;
+    if (!rrow?.allowed) return json({ error: "limit_reached", limit: rlimit, used: rrow?.used ?? rlimit, plan: rplan, resetsAt: nextResetUtc() }, 429);
+    const refund = () => db.rpc("dm_ai_refund", { p_user: userId, p_day: rrow.day });
+    let rtext = "", rusage = { input: 0, output: 0 }, rcut = false;
+    try {
+      rtext = await rp.complete({ system: receiptPrompt(), messages: [{ role: "user", content: "Here is the receipt photo." }], image: img, schema: RECEIPT_SCHEMA,
+        jsonShape: '{"is_receipt": boolean, "store": string|null, "total": number|null, "items": [{"name": string, "quantity": number, "amount": number|null}]}',
+        maxOutputTokens: 2400, signal: AbortSignal.timeout(40000), onUsage: (u) => { rusage = u; }, onFinish: (f) => { rcut = f.truncated; } });
+    } catch (e) {
+      const pe = e as ProviderError;
+      console.error("receipt provider error", rp.name, pe.status, String(pe.message).slice(0, 120));
+      await refund();
+      return json({ error: pe.status === 429 ? "provider_busy" : "provider_error" }, 502);
+    }
+    const { error: rrecErr } = await db.rpc("dm_ai_record", { p_user: userId, p_day: rrow.day, p_in: rusage.input || 1500, p_out: rusage.output || estimateTokens(rtext), p_model: `${rp.name}:${rp.model}:receipt` });
+    if (rrecErr) console.error("usage record failed", rrecErr.code);
+    const receipt = sanitizeReceipt(parseReceiptJson(rtext));
+    // Nothing usable read (not a receipt, unreadable, or cut off): the message is given back.
+    if (rcut || !receipt.isReceipt || !receipt.items.length) await refund();
+    console.log("receipt:", receipt.isReceipt ? "yes" : "no", "items=", receipt.items.length, "total=", receipt.totalPence !== null ? "y" : "n", "cut=", rcut);
+    const usedNow = rcut || !receipt.isReceipt || !receipt.items.length ? Math.max(0, rrow.used - 1) : rrow.used;
+    return json({ receipt, plan: rplan, used: usedNow, limit: rlimit, resetsAt: nextResetUtc() });
   }
 
   const message = typeof body.message === "string" ? body.message.trim() : "";

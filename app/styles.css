@@ -3780,3 +3780,7 @@ html.su-open, html.su-open body { overflow: hidden; }
 :root[data-theme="dark"] .stock__onlist { color: #6EE7B7; }
 .shop-mode button.is-on { color: var(--text); background: rgba(var(--blue-rgb), 0.18); box-shadow: inset 0 0 0 1px rgba(var(--blue-rgb), 0.5); }
 .shop-mode button:focus-visible { outline: 2px solid var(--blue-400); outline-offset: 2px; }
+/* ---------- 0.99.5 Household tabs: 2 rows of 3, all six always visible (Luke, 24 Dec: Helpers was cut off, Notes hidden) ---------- */
+.hh-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; -webkit-mask-image: none !important; mask-image: none !important; }
+.hh-tabs .mn-tab { min-width: 0; padding: 0 calc(4 * var(--spx)); font-size: calc(14 * var(--fpx)); overflow: hidden; text-overflow: ellipsis; text-align: center; justify-content: center; }
+:root[data-preview="bold"] .hh-tabs.hh-tabs { border-radius: 22px !important; }

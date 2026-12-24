@@ -18,7 +18,7 @@ import { pagesSettingsHtml } from './pagewidgets.js';
 import { NOTES } from './whatsnew.js';
 import { admin, checkAdmin, loadStats, adminHtml } from './admin.js';
 import { feedbackLinks } from './feedbackfoot.js';
-import { PREVIEWS, previewId, setPreview } from './preview.js';
+import { PREVIEWS, previewId, setPreview, resetPreview, ADMIN_ONLY } from './preview.js';
 import { navSettingsHtml, navName } from './navmenu.js';
 import { read as uiRead, save as uiSave, apply as uiApply, summary as uiSummary, TEXT_SIZES, MIN as UI_MIN, MAX as UI_MAX, STEP as UI_STEP, DEFAULTS as UI_DEFAULTS, isDefault as uiIsDefault, effectiveSize as uiEffective } from './uiscale.js';
 
@@ -190,7 +190,8 @@ export function initSettingsHub(DM) {
     weatherOnly() { return weatherSettings(); },
     navigation() { return navSettingsHtml(DM); },
     appearance() {
-      return `${lookSettingsHtml(DM)}${widgetsSettingsHtml(DM)}${pagesSettingsHtml(DM)}
+      return `<h3 class="group-title">Look</h3><div class="rows">${sw({ action: 'look-bold', icon: 'grid', title: 'Bold look', sub: 'Colour-coded tiles and bigger numbers. Turn off for the classic look.', on: previewId() === 'bold' })}</div>
+      ${lookSettingsHtml(DM)}${widgetsSettingsHtml(DM)}${pagesSettingsHtml(DM)}
       <h3 class="group-title">Reset customisation</h3>
       <div class="rows">
         <button type="button" class="row" data-action="look-reset-theme"><span class="row__icon">${icon('repeat')}</span><span class="row__text"><strong>Back to the Hivora theme</strong><small>Theme, accent colour and background. Your layout stays.</small></span></button>
@@ -373,7 +374,8 @@ export function initSettingsHub(DM) {
   function guardPreview() {
     if (!previewId()) return;
     const u = Account.user;
-    if (!u ? Account.authResolved : (admin.uid === u.id && !admin.checking && !admin.is)) setPreview('');
+    if (!ADMIN_ONLY.includes(previewId())) return;   // 0.99.6: only test looks (Ledger) are admin-only; Bold is everyone's
+    if (!u ? Account.authResolved : (admin.uid === u.id && !admin.checking && !admin.is)) resetPreview();
   }
 
   function draw() {
@@ -425,6 +427,7 @@ export function initSettingsHub(DM) {
 
   DM.registerActions({
     'admin-refresh': () => loadStats(redraw),
+    'look-bold': () => { setPreview(previewId() === 'bold' ? '' : 'bold'); hub.keep = true; draw(); const b = document.querySelector('[data-action="look-bold"]'); if (b) b.focus(); },   // 0.99.6
     'admin-preview': (el) => { if (!admin.is) return; const id = (el && el.dataset.id) || 'ledger'; setPreview(previewId() === id ? '' : id); hub.keep = true; draw(); const b = document.querySelector(`[data-action="admin-preview"][data-id="${id}"]`); if (b) b.focus(); },
     /* 0.70.0 Display & Accessibility */
     'ds-text': (el) => { uiSave({ ...uiRead(), text: el.dataset.v }); hub.keep = true; draw(); const b = document.querySelector(`.ds-seg__b--${el.dataset.v}`); if (b) b.focus(); },

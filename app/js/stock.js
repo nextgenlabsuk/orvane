@@ -21,6 +21,11 @@ export function initStock(DM) {
   const panel = $('#shopPanel'); if (!panel) return;
   const stock = () => Store.state.household.filter((h) => h.kind === 'stock');
 
+  /* ---- 0.100.1: add earlier shopping (ticked-off items + receipts from the last 30 days) ----
+     0.100.5: defined before the first draw(), which runs during start-up: opening the app on In the kitchen used
+     past() before it existed, so Kitchen stock failed to start and none of its buttons worked. */
+  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const past = () => pastShopping({ shopping: Store.state.shopping, receipts: Store.state.receipts || [], stock: stock(), today: todayStr() });
   /* ---- ticking off adds to stock ---- */
   let seen = new Map();                 // shopping id → checked, as last seen
   const ticks = new Map();              // shopping id → { at, stockId, added } for ticks made on this phone
@@ -124,9 +129,6 @@ export function initStock(DM) {
     UI.toast(`${have ? 'Topped up' : 'Added'} ${p.name}`);
   });
 
-  /* ---- 0.100.1: add earlier shopping (ticked-off items + receipts from the last 30 days) ---- */
-  const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const past = () => pastShopping({ shopping: Store.state.shopping, receipts: Store.state.receipts || [], stock: stock(), today: todayStr() });
   let picks = [];
   const FROM = { list: 'Ticked off', receipt: 'Receipt', both: 'Ticked off · receipt' };
   function drawImport() {

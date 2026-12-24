@@ -3817,3 +3817,9 @@ html.su-open, html.su-open body { overflow: hidden; }
 .dup-nudge strong { display: block; }
 .dup-nudge small { display: block; color: var(--muted); font-size: calc(13 * var(--fpx)); }
 .dup-nudge .icon { flex: none; width: calc(20 * var(--px)); height: calc(20 * var(--px)); }
+/* ---------- 0.100.2 Arrived early / Paid early (bank holidays) ---------- */
+.mn-early { display: inline-flex; align-items: center; gap: calc(4 * var(--spx)); margin: 0 0 calc(8 * var(--spx)) calc(56 * var(--spx)); min-height: calc(34 * var(--px)); padding: 0 calc(12 * var(--spx)); border: 1px solid rgba(var(--blue-rgb), 0.45); border-radius: 999px; background: rgba(var(--blue-rgb), 0.1); color: var(--text); font: inherit; font-size: calc(13 * var(--fpx)); font-weight: 650; cursor: pointer; }
+.mn-early .icon { width: calc(14 * var(--px)); height: calc(14 * var(--px)); }
+.mn-row.mn-pay { flex-wrap: wrap; }
+.mn-row.mn-pay .mn-break { flex-basis: 100%; height: 0; }
+.mn-row.mn-pay .mn-early { margin: 0 0 calc(10 * var(--spx)) calc(16 * var(--spx)); }

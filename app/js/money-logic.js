@@ -143,7 +143,7 @@ export function monthSummary(reminders, amounts, today, payDay = 1, ym = '') {
   const p = periodFor(ym || periodKeyFor(today, payDay), payDay);
   let toPay = 0, paid = 0, missing = 0, open = 0, older = 0, olderPence = 0;
   for (const x of billsInRange(reminders, p.from, p.to)) {
-    const a = amounts && amounts.get(x.bill.id), isPaid = x.backfill || (!x.projected && x.bill.done);
+    const a = amounts && amounts.get(x.bill.id), isPaid = x.backfill || (!x.projected && x.bill.done) || ddDue(a, x, today);
     if (isPaid) { if (a) paid += a.pence; continue; }
     open++; if (a) toPay += a.pence; else missing++;
   }
@@ -185,7 +185,7 @@ export function budgetSummary(items, reminders, amounts, ym, payDay = 1, today =
   for (const e of spendInRange(items, p.from, p.to)) { const k = e.cat in spent ? e.cat : 'other'; spent[k] += e.pence; list[k].push({ type: 'spend', id: e.id, title: e.title, date: e.date, pence: e.pence }); }
   for (const x of billsInRange(reminders, p.from, p.to)) {
     const a = amounts && amounts.get(x.bill.id); if (!a) continue;
-    const k = cleanBillCat(a.bc), paid = !!x.backfill || (!x.projected && !!x.bill.done);
+    const k = cleanBillCat(a.bc), paid = !!x.backfill || (!x.projected && !!x.bill.done) || ddDue(a, x, today);
     if (paid) spent[k] += a.pence; else due[k] += a.pence;
     billed[k] += a.pence;
     list[k].push({ type: paid ? 'paid' : 'due', id: x.bill.id, title: x.bill.title, date: x.date, pence: a.pence });
@@ -361,6 +361,9 @@ const CYCLE_DAYS = { weekly: 7, monthly: 31, yearly: 366 };
  *  (`projected`), and (0.50.0) the last payment before a repeating bill was added (`backfill`, counted as paid).
  *  People add a regular bill with its NEXT due date, so without the backfill the payment they made earlier in the
  *  same money month (e.g. rent on the 14th, bill added on the 8th of the next month) was missing from the totals. */
+/** 0.100.2: a direct debit has gone out from the start (midnight) of its due day, before anything ticks it: a real bill,
+ *  a repeat Hivora works out but hasn't made yet, or a partner's bill (their phone ticks it). Needs `today`. */
+export const ddDue = (a, x, today) => !!(a && a.dd && today && x && !x.backfill && x.date <= today);
 export function billsInRange(reminders, from, to) {
   const out = [], series = new Map(), first = new Map();
   for (const b of uniqueById(reminders)) {
@@ -449,8 +452,8 @@ export function sinceBalance(items, reminders, amounts, bal, today, withSpending
     }
   }
   for (const x of billsInRange(reminders, lo, hi)) {
-    if (x.projected || !x.bill.done) continue;
     const a = amounts && amounts.get(x.bill.id); if (!a) continue;
+    if (!((!x.projected && x.bill.done) || ddDue(a, x, today))) continue;
     if (ahead.has(x.bill.id)) continue;                 // already paid (early) when the balance was typed: it's in the balance
     if (x.date > bal.day || unpaid.has(x.bill.id)) bills.push({ id: x.bill.id, title: x.bill.title, date: x.date, pence: a.pence });
   }
@@ -469,6 +472,7 @@ export function balanceChecklist(items, reminders, amounts, today, payDay = 1) {
   for (const x of billsInRange(reminders, w.from, today)) {
     if (x.projected || x.backfill || x.bill.done) continue;
     const a = amounts && amounts.get(x.bill.id);
+    if (ddDue(a, x, today)) continue;                   // 0.100.2: a direct debit due by today has already gone out
     bills.push({ id: x.bill.id, title: x.bill.title, date: x.date, pence: a ? a.pence : null, dd: !!(a && a.dd) });
   }
   return { bills, pay: payToConfirm(items, today) };
@@ -496,7 +500,7 @@ export function safeToSpend(items, reminders, amounts, today, payDay = 1, withSp
     const a = amounts && amounts.get(x.bill.id);
     if (!a) { missing++; continue; }
     billsTotal += a.pence;
-    if ((x.bill.done && !x.projected) || x.backfill) billsPaid += a.pence;
+    if ((x.bill.done && !x.projected) || x.backfill || ddDue(a, x, today)) billsPaid += a.pence;
     if (x.date > today && !x.backfill && !(x.bill.done && !x.projected)) { ahead += a.pence; aheadCount++; }
   }
   let older = 0;                               // unpaid from before this pay window: not counted (0.52.0), only reported
@@ -525,7 +529,7 @@ export function moneyTimeline(items, reminders, amounts, ym, payDay = 1, today =
   for (const x of incomeInRange(items, p.from, p.to, today)) rows.push({ type: 'in', id: x.id, title: x.title, date: x.date, pence: x.pence, planned: x.planned, state: x.state, on: x.on, paid: x.state === 'in', projected: false });
   for (const { bill, date, projected, backfill } of billsInRange(reminders, p.from, p.to)) {
     const a = amounts && amounts.get(bill.id);
-    rows.push({ type: 'out', id: bill.id, title: bill.title, date, pence: a ? a.pence : null, paid: (!projected && !!bill.done) || !!backfill, projected, dd: !!(a && a.dd) });
+    rows.push({ type: 'out', id: bill.id, title: bill.title, date, pence: a ? a.pence : null, paid: (!projected && !!bill.done) || !!backfill || ddDue(a, { date, backfill }, today), projected, dd: !!(a && a.dd) });
   }
   rows.sort((a, b) => a.date.localeCompare(b.date) || (a.type === b.type ? a.title.localeCompare(b.title) : a.type === 'in' ? -1 : 1));
   let bal = 0;

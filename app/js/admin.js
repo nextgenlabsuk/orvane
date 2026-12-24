@@ -5,7 +5,51 @@
    ========================================================================== */
 import { session } from './session.js';
 
-export const admin = { uid: null, is: false, checking: false, stats: null, loading: false, error: '', at: 0 };
+export const admin = { uid: null, is: false, checking: false, stats: null, loading: false, error: '', at: 0,
+  gifts: null, giftBusy: false, giftMsg: '', giftEmail: '', giftDays: 30 };   // 0.100.6 Give Premium
+
+/* ---------- 0.100.6 Give Premium for a set time (supabase/migrations/041_admin_gift_premium.sql decides; admins only) ---------- */
+const GIFT_ERR = { not_found: 'No Hivora account uses that email.', already_premium: 'They already pay for Premium, so nothing was changed.',
+  bad_days: 'Pick between 1 and 366 days.', no_gift: 'They don’t have a gift to end.', not_authorised: 'This account isn’t an admin.' };
+const rpcErr = (error) => /not_authorised|42501/.test(`${error.code} ${error.message}`) ? 'not_authorised'
+  : /could not find the function|PGRST202|404/i.test(`${error.code} ${error.message}`) ? 'missing' : 'failed';
+export const giftError = (code) => GIFT_ERR[code] || (code === 'missing' ? 'Giving Premium isn’t switched on in the database yet.' : 'Something went wrong. Please try again.');
+export async function loadGifts(onChange) {
+  const client = session.client; if (!client || !admin.is) return;
+  try { const { data, error } = await client.rpc('admin_gifts'); admin.gifts = !error && Array.isArray(data) ? data : admin.gifts || []; } catch (_) { /* keep what we have */ }
+  onChange && onChange();
+}
+/** Give `days` of Premium to the account with `email`. → { ok, until } or { ok:false, error } */
+export async function giveGift(email, days) {
+  const client = session.client; if (!client || !admin.is) return { ok: false, error: 'not_authorised' };
+  try {
+    const { data, error } = await client.rpc('admin_gift_premium', { p_email: String(email || '').trim(), p_days: Number(days) });
+    if (error) return { ok: false, error: rpcErr(error) };
+    return data && typeof data === 'object' ? data : { ok: false, error: 'failed' };
+  } catch (_) { return { ok: false, error: 'failed' }; }
+}
+export async function endGift(email) {
+  const client = session.client; if (!client || !admin.is) return { ok: false, error: 'not_authorised' };
+  try { const { data, error } = await client.rpc('admin_end_gift', { p_email: String(email || '').trim() }); return error ? { ok: false, error: rpcErr(error) } : data || { ok: false, error: 'failed' }; }
+  catch (_) { return { ok: false, error: 'failed' }; }
+}
+const longDate = (iso) => { try { return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (_) { return ''; } };
+export const GIFT_DAYS = [[7, '1 week'], [14, '2 weeks'], [30, '1 month'], [90, '3 months'], [180, '6 months'], [365, '1 year']];
+export function giftHtml(esc, icon) {
+  const list = admin.gifts || [];
+  return `<h3 class="group-title">Give Premium</h3>
+    <form class="card adm-gift" id="admGiftForm" novalidate>
+      <div class="field"><label class="field__label" for="admGiftEmail">Their email (the one they sign in with)</label>
+        <input class="input" id="admGiftEmail" type="email" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" value="${esc(admin.giftEmail)}" placeholder="name@example.com"></div>
+      <div class="field"><label class="field__label" for="admGiftDays">For how long</label>
+        <select class="input" id="admGiftDays">${GIFT_DAYS.map(([d, l]) => `<option value="${d}"${Number(admin.giftDays) === d ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      <button type="submit" class="btn btn--primary btn--block"${admin.giftBusy ? ' disabled' : ''}>${icon('sparkles')} ${admin.giftBusy ? 'Giving…' : 'Give Premium'}</button>
+      <p class="adm-msg" id="admGiftMsg" role="status" aria-live="polite"${admin.giftMsg ? '' : ' hidden'}>${esc(admin.giftMsg)}</p>
+      <p class="fine">It ends by itself on the date, and nobody is charged. Giving more to someone who already has a gift adds the time on. Someone who already pays can’t be given a gift. A partner sharing with them gets Premium too, like any Premium.</p>
+    </form>
+    ${list.length ? `<h3 class="group-title">Gifts running now</h3><ul class="adm-gifts">${list.map((g) => `<li><span><strong>${esc(g.email)}</strong><small>Until ${esc(longDate(g.until))}</small></span>
+      <button type="button" class="btn btn--sm adm-gift__end" data-action="admin-gift-end" data-email="${esc(g.email)}" aria-label="End the gift for ${esc(g.email)} now">End now</button></li>`).join('')}</ul>` : ''}`;
+}
 
 /** Ask the database once per signed-in account. Calls onChange when the answer changes what Settings shows. */
 export async function checkAdmin(uid, onChange) {
@@ -74,5 +118,5 @@ export function adminHtml(esc, icon) {
     <h3 class="group-title">Hivora AI</h3>
     ${facts([['Messages today', n(ai.messages_today)], ['Messages, last 7 days', n(ai.messages_7)], ['People using it this week', n(ai.users_7)]])}
     ${refresh}
-    <p class="fine">Totals only. This screen never shows names, emails or anything people have written.</p>`;
+    <p class="fine">Totals only. This screen never shows names, emails or anything people have written, apart from the emails you’ve given Premium to.</p>`;
 }

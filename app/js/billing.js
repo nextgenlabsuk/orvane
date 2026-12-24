@@ -56,9 +56,14 @@ export function describePlan(account, now = new Date()) {
   }
   if (!premium) {
     const lapsed = !!e && e.source !== 'lifetime' && !!e.currentPeriodEnd && (e.plan === 'premium' || (e.source === 'revenuecat' && e.status === 'canceled'));   // only if there really was a subscription
+    if (e && e.source === 'manual' && !e.store && lapsed) return { premium: false, lifetime: false, line: 'Your gifted Premium has ended — you’re back on the Free plan. Your data is all still here.', canManage: false };
     return { premium: false, lifetime: false, line: lapsed ? 'Your Premium has ended — you’re back on the Free plan. Your data is all still here.' : 'You’re on the Free plan', canManage: false };
   }
   if (e.source === 'lifetime') return { premium: true, lifetime: true, line: 'Lifetime Premium — thank you for backing Hivora', canManage: false };
+  if (e.source === 'manual' && !e.store) {   // 0.100.6: a gift from Hivora (admin, no store), nothing to manage
+    const end = e.currentPeriodEnd ? new Date(e.currentPeriodEnd) : null, until = end && end > now ? end.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    return { premium: true, lifetime: false, gift: true, line: `Premium, a gift from Hivora${until ? `, until ${until}` : ''}`, canManage: false };
+  }
   const end = e.currentPeriodEnd ? new Date(e.currentPeriodEnd) : null;
   const when = end && end > now ? end.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const line = e.status === 'trialing' ? `Free trial${when ? ` until ${when}` : ''}`

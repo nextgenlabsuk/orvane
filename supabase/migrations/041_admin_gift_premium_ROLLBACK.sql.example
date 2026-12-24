@@ -1,0 +1,4 @@
+-- Reverses 041. Gifts already given keep running until their end date (they're ordinary 'manual' entitlement rows).
+drop function if exists public.admin_gift_premium(text, integer);
+drop function if exists public.admin_end_gift(text);
+drop function if exists public.admin_gifts();

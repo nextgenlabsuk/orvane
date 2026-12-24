@@ -27,8 +27,16 @@ const STATS = {
   const signIn = (isAdmin, statsMode, uid) => page.evaluate(async ({ isAdmin, statsMode, stats, uid }) => {
     const { session } = await import('./js/session.js');
     window.__calls = [];
-    session.client = { rpc: async (name) => {
+    window.__gifts = window.__gifts || [];
+    session.client = { rpc: async (name, args) => {
       window.__calls.push(name);
+      // 0.100.6 Give Premium (the database's own checks are in supabase/tests/gift_premium_test.sql)
+      if (name === 'admin_gifts') return { data: window.__gifts, error: null };
+      if (name === 'admin_gift_premium') { window.__giftArgs = args;
+        if (/payer/.test(args.p_email)) return { data: { ok: false, error: 'already_premium' }, error: null };
+        if (/nobody/.test(args.p_email)) return { data: { ok: false, error: 'not_found' }, error: null };
+        const until = new Date(Date.now() + args.p_days * 864e5).toISOString(); window.__gifts = [{ email: args.p_email, until }]; return { data: { ok: true, until, extended: false }, error: null }; }
+      if (name === 'admin_end_gift') { window.__gifts = []; return { data: { ok: true }, error: null }; }
       if (name === 'is_admin') return { data: isAdmin, error: null };
       if (name === 'admin_stats') return statsMode === 'ok' ? { data: stats, error: null } : { data: null, error: { code: '42501', message: 'not_authorised' } };
       return { data: null, error: null };
@@ -63,6 +71,22 @@ const STATS = {
   const before = (await page.evaluate(() => window.__calls)).filter((c) => c === 'admin_stats').length;
   await page.evaluate(() => document.querySelector('[data-action="admin-refresh"]').click()); await page.waitForTimeout(300);
   ok('admin: Refresh asks again', (await page.evaluate(() => window.__calls)).filter((c) => c === 'admin_stats').length === before + 1);
+
+  // ---------- 0.100.6 Give Premium ----------
+  ok('admin: Give Premium form shown', await page.isVisible('#admGiftForm') && await page.isVisible('#admGiftEmail') && await page.isVisible('#admGiftDays'));
+  await page.evaluate(() => document.querySelector('#admGiftForm button[type="submit"]').click()); await page.waitForTimeout(200);
+  ok('admin: empty email → asked for it, nothing sent', /Type the email/.test(await page.textContent('#admGiftMsg')) && !(await page.evaluate(() => window.__calls)).includes('admin_gift_premium'));
+  await page.fill('#admGiftEmail', 'friend@example.com'); await page.selectOption('#admGiftDays', '90');
+  await page.evaluate(() => document.querySelector('#admGiftForm button[type="submit"]').click()); await page.waitForTimeout(400);
+  const ga = await page.evaluate(() => window.__giftArgs);
+  ok('admin: sends email + 90 days', ga && ga.p_email === 'friend@example.com' && ga.p_days === 90, JSON.stringify(ga));
+  ok('admin: says when it ends, and lists the gift', /friend@example\.com has Premium until/.test(await page.textContent('#admGiftMsg')) && /friend@example\.com/.test(await page.textContent('.adm-gifts')));
+  await page.fill('#admGiftEmail', 'payer@example.com');
+  await page.evaluate(() => document.querySelector('#admGiftForm button[type="submit"]').click()); await page.waitForTimeout(300);
+  ok('admin: someone already paying → explained, nothing changed', /already pay for Premium/.test(await page.textContent('#admGiftMsg')));
+  await page.evaluate(() => document.querySelector('[data-action="admin-gift-end"]').click()); await page.waitForTimeout(300);
+  await page.click('#confirmOk, [data-action="confirm-ok"], .confirm__ok').catch(() => {}); await page.waitForTimeout(400);
+  ok('admin: End now → gift ended and gone from the list', (await page.evaluate(() => window.__calls)).includes('admin_end_gift') && !(await page.$('.adm-gifts')));
 
   // ---------- the database refuses (e.g. removed from admins since): a clear message, no numbers ----------
   await page.evaluate(() => { DAYMATE.Account.user = null; window.location.hash = '#/home'; }); await page.waitForTimeout(100);

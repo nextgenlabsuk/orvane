@@ -17,7 +17,7 @@ import { widgetsSettingsHtml } from './homewidgets.js';
 import { pagesSettingsHtml } from './pagewidgets.js';
 import { NOTES } from './whatsnew.js';
 import { Duplicates } from './duplicates.js';
-import { admin, checkAdmin, loadStats, adminHtml } from './admin.js';
+import { admin, checkAdmin, loadStats, adminHtml, giftHtml, loadGifts, giveGift, endGift, giftError } from './admin.js';
 import { feedbackLinks } from './feedbackfoot.js';
 import { PREVIEWS, previewId, setPreview, resetPreview, ADMIN_ONLY } from './preview.js';
 import { navSettingsHtml, navName } from './navmenu.js';
@@ -72,7 +72,7 @@ export const SETTINGS_INDEX = [
 ];
 
 export function initSettingsHub(DM) {
-  const { Store, Account } = DM;
+  const { Store, Account, confirmDialog } = DM;
   const { esc, icon, plural } = DM.helpers;
   const mail = CONFIG.contactEmail || '';
 
@@ -226,6 +226,7 @@ export function initSettingsHub(DM) {
     },
     admin() {
       if (!admin.stats && !admin.loading && !admin.error) setTimeout(() => loadStats(redraw), 0);
+      if (admin.gifts === null) { admin.gifts = []; setTimeout(() => loadGifts(redraw), 0); }   // 0.100.6
       // 0.87.0: try a new look on this device before it goes to everyone (js/preview.js). Admins only.
       // 0.95.0: one switch per look; turning one on turns the others off.
       const cur = previewId(), dark = document.documentElement.dataset.theme !== 'light';
@@ -234,6 +235,7 @@ export function initSettingsHub(DM) {
       return `<h3 class="group-title">Preview looks</h3>
         <div class="rows">${rows}</div>
         <p class="fine" id="admPreviewNote">${note}</p>
+        ${giftHtml(esc, icon)}
         ${adminHtml(esc, icon)}`;
     },
     ai(info) { return `${content.aiOnly(info)}<h3 class="group-title">Weather &amp; location</h3>${content.weatherOnly()}`; },
@@ -396,6 +398,24 @@ export function initSettingsHub(DM) {
   }
 
   function redraw() { if (DM.route === 'more') { hub.keep = true; draw(); } }
+  // 0.100.6 Give Premium (admins): the form lives in the Admin page, which is redrawn, so listen on the document
+  document.addEventListener('submit', async (e) => {
+    if (!e.target || e.target.id !== 'admGiftForm') return;
+    e.preventDefault();
+    if (admin.giftBusy) return;
+    const email = (document.getElementById('admGiftEmail').value || '').trim(), days = Number(document.getElementById('admGiftDays').value) || 30;
+    admin.giftEmail = email; admin.giftDays = days;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { admin.giftMsg = 'Type the email they sign in with.'; redraw(); const i = document.getElementById('admGiftEmail'); if (i) i.focus(); return; }
+    admin.giftBusy = true; admin.giftMsg = ''; redraw();
+    const r = await giveGift(email, days);
+    admin.giftBusy = false;
+    if (r.ok) {
+      const until = new Date(r.until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      admin.giftMsg = `${email} has Premium until ${until}${r.extended ? ' (added to their gift)' : ''}.`; admin.giftEmail = '';
+      await loadGifts(redraw);
+    } else { admin.giftMsg = giftError(r.error); redraw(); }
+    const m = document.getElementById('admGiftMsg'); if (m) m.focus && m.setAttribute('tabindex', '-1');
+  });
   // 0.88.0: the sticky header gets a solid background and covers the status bar only once it's stuck at the top.
   const stuckCheck = () => { const h = document.getElementById('spTop'); if (!h) return;
     const safe = parseFloat(getComputedStyle(h).top) || 0;   // the sticky offset = the status bar height
@@ -430,7 +450,16 @@ export function initSettingsHub(DM) {
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-action="toggle-analytics"]')) setTimeout(() => { hub.keep = true; draw(); }, 50); });
 
   DM.registerActions({
-    'admin-refresh': () => loadStats(redraw),
+    'admin-refresh': () => { loadStats(redraw); loadGifts(redraw); },
+    'admin-gift-end': async (el) => {
+      const email = el.dataset.email; if (!email || admin.giftBusy) return;
+      const yes = await confirmDialog({ title: 'End this gift?', message: `${email} goes back to Free now (unless a partner’s Premium covers them).`, okLabel: 'End now' });
+      if (!yes) return;
+      admin.giftBusy = true; redraw();
+      const r = await endGift(email);
+      admin.giftBusy = false; admin.giftMsg = r.ok ? `Gift ended for ${email}.` : giftError(r.error);
+      await loadGifts(redraw);
+    },
     'look-bold': () => { setPreview(previewId() === 'bold' ? '' : 'bold'); hub.keep = true; draw(); const b = document.querySelector('[data-action="look-bold"]'); if (b) b.focus(); },   // 0.99.6
     'admin-preview': (el) => { if (!admin.is) return; const id = (el && el.dataset.id) || 'ledger'; setPreview(previewId() === id ? '' : id); hub.keep = true; draw(); const b = document.querySelector(`[data-action="admin-preview"][data-id="${id}"]`); if (b) b.focus(); },
     /* 0.70.0 Display & Accessibility */

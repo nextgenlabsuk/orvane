@@ -5,13 +5,23 @@
    A pre-paint copy of applyPreview() sits in index.html so the page doesn't flash (its id list must match PREVIEWS).
    ========================================================================== */
 export const PREVIEW_KEY = 'hivora:preview';
+/* 0.99.6: Bold is the look for everyone. Nothing saved = Bold; 'off' = the classic look (Settings › Appearance › Bold look);
+   'ledger' = the admin-only Ledger test look. Automated test browsers keep the classic look unless a test turns Bold on,
+   so the existing screen tests keep checking the same page (preview_look_ui / bold_default_ui test Bold itself). */
+export const DEFAULT_LOOK = 'bold';
+export const ADMIN_ONLY = ['ledger'];
+const automated = () => { try { return !!navigator.webdriver && localStorage.getItem('hivora:boldInTests') !== '1'; } catch (_) { return false; } };
 export const PREVIEWS = {
   bold: { name: 'Bold', css: 'preview-bold.css', note: 'Colour-coded tiles for each area, chunky numbers and tidier Money and Planner pages. Light and dark.' },   // 0.95.0
   ledger: { name: 'Ledger', css: 'preview-ledger.css', note: 'Soft cream look with pastel tiles and a half-circle spending gauge. Light mode only.', lightOnly: true },
 };
 
 export function previewId() {
-  try { const v = localStorage.getItem(PREVIEW_KEY); return v && PREVIEWS[v] ? v : ''; } catch (_) { return ''; }
+  let v = null;
+  try { v = localStorage.getItem(PREVIEW_KEY); } catch (_) { /* private mode: the default look */ }
+  if (v === 'off') return '';
+  if (v && PREVIEWS[v]) return v;
+  return automated() ? '' : DEFAULT_LOOK;
 }
 export const previewOn = (id) => previewId() === id;
 
@@ -28,7 +38,15 @@ export function applyPreview() {
   }
 }
 
+/** Forget the saved choice: back to the default look (Bold). */
+export function resetPreview() { try { localStorage.removeItem(PREVIEW_KEY); } catch (_) { /* nothing saved anyway */ } applyPreview(); }
+
+/** id: a look, or '' for the classic look. Choosing the default (Bold) clears the saved choice, so a later default reaches this device too. */
 export function setPreview(id) {
-  try { if (id && PREVIEWS[id]) localStorage.setItem(PREVIEW_KEY, id); else localStorage.removeItem(PREVIEW_KEY); } catch (_) { /* private mode: nothing saved */ }
+  try {
+    if (id === DEFAULT_LOOK && !automated()) localStorage.removeItem(PREVIEW_KEY);
+    else if (id && PREVIEWS[id]) localStorage.setItem(PREVIEW_KEY, id);
+    else localStorage.setItem(PREVIEW_KEY, 'off');
+  } catch (_) { /* private mode: nothing saved */ }
   applyPreview();
 }

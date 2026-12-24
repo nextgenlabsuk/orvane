@@ -40,6 +40,7 @@ const RECEIPT = { isReceipt: true, store: 'Morrisons', totalPence: 3997, items: 
   }, { L, RECEIPT });
   await wait(500);
 
+  await page.waitForSelector('.shop__scan', { state: 'visible', timeout: 5000 }).catch(() => {});   // can be slow to draw when the machine is busy
   ok('Scan a receipt button in Shopping', await page.isVisible('[data-action="receipt-scan"]'));
   // free: Premium sheet, no photo picker, nothing sent
   await page.click('.shop__scan'); await wait(400);

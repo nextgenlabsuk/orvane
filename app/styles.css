@@ -3784,3 +3784,14 @@ html.su-open, html.su-open body { overflow: hidden; }
 .hh-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; -webkit-mask-image: none !important; mask-image: none !important; }
 .hh-tabs .mn-tab { min-width: 0; padding: 0 calc(4 * var(--spx)); font-size: calc(14 * var(--fpx)); overflow: hidden; text-overflow: ellipsis; text-align: center; justify-content: center; }
 :root[data-preview="bold"] .hh-tabs.hh-tabs { border-radius: 22px !important; }
+
+/* ---------- 0.100.1 Add past shopping to the kitchen ---------- */
+.stock__import { margin: 0 0 calc(10 * var(--spx)); gap: calc(6 * var(--spx)); }
+.stock__import .icon { width: calc(15 * var(--px)); height: calc(15 * var(--px)); }
+.stock__importn { min-width: calc(20 * var(--px)); padding: 0 calc(6 * var(--spx)); border-radius: 999px; background: rgba(var(--blue-rgb), 0.18); font-size: calc(12 * var(--fpx)); font-weight: 700; line-height: calc(20 * var(--px)); }
+.sti__all { display: flex; justify-content: flex-end; margin: calc(6 * var(--spx)) 0; }
+.sti__list { list-style: none; margin: 0; padding: 0; }
+.sti__row { display: flex; align-items: center; gap: calc(10 * var(--spx)); min-height: calc(52 * var(--px)); padding: calc(4 * var(--spx)) 0; border-bottom: 1px solid var(--line); }
+.sti__row input[type="checkbox"] { width: calc(22 * var(--px)); height: calc(22 * var(--px)); flex: none; accent-color: var(--blue-500, #2563eb); }
+.sti__name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.sti__name small { display: block; font-weight: 500; color: var(--muted); font-size: calc(12 * var(--fpx)); }

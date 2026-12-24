@@ -48,3 +48,34 @@ export const stockJson = (item) => ({ n: clampN(item.count), c: SHOP_CATEGORY_KE
 export function stockFromJson(j) {
   return { count: clampN(j && j.n), cat: SHOP_CATEGORY_KEYS.includes(j && j.c) ? j.c : 'other' };
 }
+
+/* ---------------- 0.100.1: add earlier shopping to the kitchen ---------------- */
+/**
+ * Things you've already bought that aren't in the kitchen yet: items ticked off on your shopping lists (still there), and
+ * lines on receipts you saved in the last `days` days. The same thing from both (a receipt ticks the list too) counts
+ * once, with the bigger amount. Anything already in the kitchen (in stock or run out) is left out.
+ * → [{ key, name, count, cat, from: 'list' | 'receipt' | 'both' }], A–Z.
+ */
+export function pastShopping({ shopping = [], receipts = [], stock = [], today = '', days = 30 } = {}) {
+  const have = new Set((stock || []).filter((s) => s && s.kind === 'stock').map((s) => nameKey(s.title)));
+  const since = today ? addDaysYmd(today, -days) : '';
+  const out = new Map();
+  const put = (name, n, cat, from) => {
+    name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80); const key = nameKey(name);
+    if (!key || have.has(key)) return;
+    const c = clampN(Math.max(1, n));
+    const was = out.get(key);
+    if (!was) { out.set(key, { key, name, count: c, cat: SHOP_CATEGORY_KEYS.includes(cat) ? cat : guessCategory(name), from }); return; }
+    was.count = Math.max(was.count, c); if (was.from !== from) was.from = 'both';
+  };
+  for (const i of shopping || []) if (i && i.checked && i.name) put(i.name, qtyCount(i.quantity), i.category, 'list');
+  for (const r of receipts || []) {
+    if (!r || r.invalid || !Array.isArray(r.items) || (since && !(r.date >= since)) || (today && r.date > today)) continue;
+    for (const it of r.items) if (it && it.name) put(it.name, Number.isInteger(it.quantity) ? it.quantity : 1, '', 'receipt');
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
+}
+function addDaysYmd(ymd, n) {
+  const d = new Date(`${ymd}T12:00:00Z`); if (Number.isNaN(d.getTime())) return '';
+  d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10);
+}

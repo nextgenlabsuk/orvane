@@ -1,0 +1,60 @@
+-- Reverses 040 (joint account). Keeps 039's 'stock'. Run by hand only if needed.
+drop function if exists public.circle_set_share_money(boolean);
+drop policy if exists receipts_select on public.receipts;
+drop policy if exists receipts_insert on public.receipts;
+drop policy if exists receipts_update on public.receipts;
+drop policy if exists receipts_delete on public.receipts;
+create policy receipts_select on public.receipts for select to authenticated using (user_id = (select auth.uid()));
+create policy receipts_insert on public.receipts for insert to authenticated with check (user_id = (select auth.uid()));
+create policy receipts_update on public.receipts for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy receipts_delete on public.receipts for delete to authenticated using (user_id = (select auth.uid()));
+update public.receipts set circle_id = null where circle_id is not null;
+update public.household_info set circle_id = null where category in ('spend', 'balance') and circle_id is not null;
+drop policy if exists household_info_select on public.household_info;
+drop policy if exists household_info_insert on public.household_info;
+drop policy if exists household_info_update on public.household_info;
+create policy household_info_select on public.household_info for select to authenticated
+  using (user_id = auth.uid() or (circle_id is not null and circle_id = (select public.my_circle_id())
+         and (category in ('note', 'date', 'chore', 'income', 'stock') or (category = 'amount' and public.dm_bill_shared(label, circle_id)))));
+create policy household_info_insert on public.household_info for insert to authenticated
+  with check (user_id = auth.uid() and (circle_id is null or (circle_id = (select public.my_circle_id())
+         and (category in ('note', 'date', 'chore', 'income', 'stock') or (category = 'amount' and public.dm_bill_shared(label, circle_id))))));
+create policy household_info_update on public.household_info for update to authenticated
+  using (user_id = auth.uid() or (circle_id is not null and circle_id = (select public.my_circle_id())
+         and (category in ('note', 'date', 'chore', 'income', 'stock') or (category = 'amount' and public.dm_bill_shared(label, circle_id)))))
+  with check (
+    (user_id = auth.uid() and (circle_id is null or (circle_id = (select public.my_circle_id())
+         and (category in ('note', 'date', 'chore', 'income', 'stock') or (category = 'amount' and public.dm_bill_shared(label, circle_id))))))
+    or (circle_id is not null and circle_id = (select public.my_circle_id())
+         and (category in ('note', 'date', 'chore', 'income', 'stock') or (category = 'amount' and public.dm_bill_shared(label, circle_id))))
+  );
+
+create or replace function public.circle_status()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare cid uuid := public.my_circle_id();
+begin
+  if auth.uid() is null or cid is null then return jsonb_build_object('circle_id', null, 'members', '[]'::jsonb, 'events_bills', true, 'income_share', true, 'partner_premium', false); end if;
+  return jsonb_build_object(
+    'circle_id', cid,
+    'events_bills', true,
+    'income_share', true,
+   
+    'partner_premium', exists (select 1 from public.circle_members m where m.circle_id = cid and m.user_id <> auth.uid() and public.dm_has_own_premium(m.user_id)),
+    'members', coalesce((
+      select jsonb_agg(jsonb_build_object('user_id', m.user_id, 'name', coalesce(nullif(p.display_name, ''), 'Your partner'), 'me', m.user_id = auth.uid()) order by m.joined_at)
+      from public.circle_members m left join public.profiles p on p.id = m.user_id
+      where m.circle_id = cid), '[]'::jsonb),
+    'invite_expires_at', (select max(i.expires_at) from public.circle_invites i where i.circle_id = cid and i.expires_at > now())
+  );
+end;
+$$;
+revoke all on function public.circle_status() from public, anon;
+grant execute on function public.circle_status() to authenticated;
+drop function if exists public.dm_shares_money(uuid, uuid);
+alter table public.receipts drop column if exists circle_id;
+alter table public.circle_members drop column if exists share_money;

@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.100.3', title: 'Find duplicates', lines: ['Settings › Privacy & Data › Find duplicates shows anything that’s there twice: bills, pay, shopping, tasks and more.', 'Delete the copy you don’t want, with Undo. Money tells you if a bill or pay is doubled.'] },
   { v: '0.100.1', title: 'Add past shopping', lines: ['In the kitchen, tap Add past shopping to bring in what you’ve already ticked off and your recent receipts.', 'Untick anything you’ve used up, then add the rest in one go.', 'Scanning a receipt now puts everything on it in the kitchen, not just what was on your list.'] },
   { v: '0.100.0', title: 'Joint account', lines: ['Share a bank account? Turn on Joint account in Settings › Sharing to share your balance, spending and receipts.', 'Once you both turn it on, you see the same Money figures. It’s off unless you choose it.'] },
   { v: '0.99.7', title: 'In the kitchen', lines: ['Shopping › In the kitchen: what you tick off lands here. Tap − as you use things up.', 'When something runs out, one tap puts it back on your list. Shared with your partner.'] },

@@ -6,6 +6,7 @@
 import { setMoneyOwner, bankBalance, balanceChecklist, balanceRecord, payWindow, payToConfirm, markGot, unmarkGot, keepHistory, moneyForecast, payState, spareAfterBudget, pctLabel, spendBreakdown, spendCompare, monthTransactions, cleanBillCat, directDebitsDue, safeToSpend, moneyTimeline, inheritAmounts, BUDGET_CATS, INCOME_FREQS, MAX_SPEND_RECORDS, freqLabel, incomeInRange, monthOverview, nextPay, amountMap, billGroups, budgetMap, budgetSummary, catLabel, cleanPayDay, payCfg, isPayMonth, okDates, billsInRange, dueLabel, formatPence, monthSummary, ordinal, parseAmount, penceToInput, periodFor, periodKeyFor, periodLabel, shiftMonth, spendInRange, suggestedPayDay } from './money-logic.js';
 import { readP, writeP } from './look.js';
 import { trolley } from './shopping-logic.js';
+import { Duplicates } from './duplicates.js';
 import { receiptMonths, receiptTotal } from './receipt-logic.js';
 import { getPref, setPref } from './prefs.js';
 
@@ -249,7 +250,7 @@ export function initMoney(DM) {
     // 0.69.0: You have now (+ Expected + Projected) leads; Spare after budget follows as the month's plan.
     // 0.73.0: Overview is about cash. Spare after budget moved to Expenses › Categories (as "After your budgets").
     const hero = st && st.hasPay ? haveHero(st, true) : '';
-    return `${monthNav()}${setup || nudge}${isNow ? askHtml(items, today) : ''}
+    return `${monthNav()}${setup || nudge}${isNow ? Duplicates.moneyNudge() : ''}${isNow ? askHtml(items, today) : ''}
       ${hero || `<div class="card mn-sum mn-hero mn-hero--${o.left < 0 ? 'neg' : 'pos'}"><small>${o.left < 0 ? (pd === 1 ? 'Short by the end of the month' : 'Short by payday') : (pd === 1 ? 'By the end of the month' : 'By payday')}</small>
         <strong class="mn-hero__big">${esc(formatPence(Math.abs(o.left)))}</strong>
         <p class="fine">${nothing ? 'Add your pay and your bills to see what is left each month.' : next ? `Next pay: ${esc(next.title)} on ${esc(niceDate(next.date))}.` : (pd === 1 ? 'No more pay expected this month.' : 'No more pay expected before the next money month.')}</p></div>`}

@@ -16,6 +16,7 @@ import { lookSettingsHtml, lookSummary } from './look.js';
 import { widgetsSettingsHtml } from './homewidgets.js';
 import { pagesSettingsHtml } from './pagewidgets.js';
 import { NOTES } from './whatsnew.js';
+import { Duplicates } from './duplicates.js';
 import { admin, checkAdmin, loadStats, adminHtml } from './admin.js';
 import { feedbackLinks } from './feedbackfoot.js';
 import { PREVIEWS, previewId, setPreview, resetPreview, ADMIN_ONLY } from './preview.js';
@@ -59,6 +60,7 @@ export const SETTINGS_INDEX = [
     ['data', 'Download a backup', 'backup export download data save'],
     ['data', 'Import a calendar', 'import calendar ics ical events google apple outlook file'],
     ['data', 'Erase all data', 'erase delete reset clear data'],
+    ['duplicates', 'Find duplicates', 'duplicate duplicates double twice copies copy same delete tidy clean up'],
     ['data', 'Sync status', 'sync status cloud account offline'],
     ['displays', 'Paired displays', 'kitchen display tablet tv screen pair paired remove revoke night clock rename fully kiosk'],
     ['help', 'Run setup again', 'setup start onboarding wizard welcome layout first run tour'],
@@ -84,6 +86,7 @@ export function initSettingsHub(DM) {
     privacy:       { title: 'Privacy & Data', icon: 'shield', desc: 'Analytics, permissions, backup, sync and erasing data' },
     help:          { title: 'Help & About', icon: 'info', desc: 'FAQs, contact, version and what’s new' },
     displays:      { title: 'Paired displays', icon: 'device', desc: 'Kitchen displays showing your day: rename, night clock, remove' },
+    duplicates:    { title: 'Find duplicates', icon: 'copy', desc: 'Things that are there twice, so you can delete one' },
     admin:         { title: 'Admin', icon: 'chart', desc: 'Hivora at a glance. Totals only, never anyone’s data.' },
   };
   const INDEX = SETTINGS_INDEX;
@@ -234,7 +237,8 @@ export function initSettingsHub(DM) {
         ${adminHtml(esc, icon)}`;
     },
     ai(info) { return `${content.aiOnly(info)}<h3 class="group-title">Weather &amp; location</h3>${content.weatherOnly()}`; },
-    privacy(info) { return `${content.privacyOnly()}<h3 class="group-title">Your data</h3>${content.dataOnly(info)}`; },
+    privacy(info) { return `${content.privacyOnly()}<h3 class="group-title">Your data</h3><div class="rows">${pageRow('duplicates', { sub: 'Bills, pay, lists and more that are there twice', value: '' })}</div>${content.dataOnly(info)}`; },
+    duplicates() { return Duplicates.pageHtml(); },   // 0.100.3
     help(info) {
       const fb = mail ? feedbackLinks(mail, DM.APP.version, navigator.userAgent) : {};
       return `<div class="rows">

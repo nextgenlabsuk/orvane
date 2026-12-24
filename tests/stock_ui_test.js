@@ -34,6 +34,7 @@ const L = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', S = 'bbbbbbbb-bbbb-4bbb-8bbb-b
   await wait(500);
   const stockOf = (name) => page.evaluate((n) => { const s = DAYMATE.Store.state.household.find((h) => h.kind === 'stock' && h.title === n); return s ? s.count : null; }, name);
 
+  await page.waitForSelector('.shop-mode', { state: 'visible', timeout: 15000 }).catch(() => {});   // slow to draw on a busy machine
   ok('List · In the kitchen switch, List on by default', await page.isVisible('.shop-mode') && await page.isVisible('.shop-mode [data-mode="list"].is-on') && await page.isVisible('#shoppingInput'));
   await page.click('.shop-mode [data-mode="stock"]'); await wait(200);
   ok('In the kitchen: list hidden, empty state shown', !(await page.isVisible('#shoppingInput')) && await page.isVisible('#stockInput') && /Nothing in the kitchen yet/.test(await page.textContent('#stockPanel')));

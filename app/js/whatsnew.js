@@ -2,6 +2,7 @@
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
   { v: '0.100.0', title: 'Joint account', lines: ['Share a bank account? Turn on Joint account in Settings › Sharing to share your balance, spending and receipts.', 'Once you both turn it on, you see the same Money figures. It’s off unless you choose it.'] },
+  { v: '0.99.6', title: 'The new Bold look', lines: ['Hivora has a fresh look: colour-coded tiles and bigger, clearer numbers.', 'Prefer the old look? Turn off Bold look in Settings › Appearance.'] },
   { v: '0.99.5', title: 'Household tabs, all in view', lines: ['Household’s six tabs now sit in two rows of three, so Helpers and Notes are never hidden.'] },
   { v: '0.99.3', title: 'Your receipts', lines: ['Scanned receipts are now kept in Money › Expenses › Receipts, private to you.', 'Open one to see every item, add it all to your list again or save it as a list.'] },
   { v: '0.99.2', title: 'Scan a receipt', lines: ['Premium: in Shopping, tap Scan a receipt and snap your shop receipt.', 'Hivora ticks off what you bought, can save it as a list and logs what you paid.'] },

@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.100.5', title: 'Shopping fixed', lines: ['Fixed: opening Hivora on In the kitchen left Shopping blank with buttons that didn’t work.'] },
   { v: '0.100.4', title: 'Shopping understands amounts', lines: ['Type "Oreos 2 packs", "two packs of Oreos" or "bananas 3" and the amount is added for you.'] },
   { v: '0.100.3', title: 'Find duplicates', lines: ['Settings › Privacy & Data › Find duplicates shows anything that’s there twice: bills, pay, shopping, tasks and more.', 'Delete the copy you don’t want, with Undo. Money tells you if a bill or pay is doubled.'] },
   { v: '0.100.2', title: 'Bank holidays and direct debits', lines: ['Pay or a bill moved early for Christmas? Tap Arrived early or Paid early on it in Money.', 'Direct debits now come off at midnight on the day they’re due, even before they’re ticked.'] },

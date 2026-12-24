@@ -60,12 +60,23 @@ export function guessCategory(text) {
 }
 
 /* ---- quantity parsing ---- */
-const UNIT = '(?:kg|kilos?|g|grams?|l|litres?|liters?|ml|cl|pints?|packs?|packets?|tins?|cans?|bottles?|boxes|box|bags?|loaves|loaf|dozen|pcs|pieces|bunch(?:es)?|jars?|cartons?|rolls?)';
+const UNIT = '(?:kg|kilos?|g|grams?|l|litres?|liters?|ml|cl|pints?|packs?|packets?|pks?|tins?|cans?|bottles?|boxes|box|bags?|loaves|loaf|dozen|pcs|pieces|bunch(?:es)?|jars?|cartons?|rolls?|tubs?|multipacks?)';
 const NUM = '(\\d+(?:[.,]\\d+)?|\\d+\\/\\d+|a dozen|half a dozen)';
 const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
+/* 0.99.1: number words ("two packs of Oreos") become digits, but only at the start or right before an amount word,
+   so names like "One Direction" or "Five Guys" are left alone. */
+const NUM_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, 'a couple of': 2, 'a couple': 2 };
+const WORD_RE = '(a couple of|a couple|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
+const digitWords = (t) => t
+  .replace(new RegExp(`^${WORD_RE}\\s+(\\S+)`, 'i'), (all, w, next) => (new RegExp(`^(?:${UNIT}|of)$`, 'i').test(next) || /^[a-z]/.test(next) ? `${NUM_WORDS[w.toLowerCase()]} ${next}` : all))
+  .replace(new RegExp(`\\b${WORD_RE}\\s*(?=${UNIT}\\)?$)`, 'i'), (w) => `${NUM_WORDS[w.trim().toLowerCase()]} `)
+  .replace(/^2 of\s+/i, '2 ');
+/* A number at the END means a count only when nothing before it says it is a size, model or year ("Size 4 nappies", "iPhone 15"). */
+const NOT_COUNT = /\b(size|sz|year|yr|age|stage|step|no|number|type|model|series|gen|generation|version|level|grade|page|week|day|room|table|channel|vol|volume|part|pro|max|mini|plus|ultra|iphone|galaxy|pixel|ps|xbox|switch|factor|spf|tog|class|book)$/i;
+
 export function parseQuantity(input) {
-  const text = clean(input);
+  const text = digitWords(clean(input));
   if (!text) return { name: '', quantity: '' };
   let m;
   // a bare "2 litres" is just a name, not a quantity of nothing
@@ -79,7 +90,13 @@ export function parseQuantity(input) {
   // "2 milk" (a number, a space, then the item). "7up" and "3-bean salad" are left alone.
   if ((m = /^(\d{1,3})\s+([^\d].*)$/.exec(text)) && clean(m[2])) return { name: clean(m[2]), quantity: m[1] };
   // "milk x2", "milk (2)"
-  if ((m = /^(.+?)\s*(?:[x×]\s*(\d{1,3})|\((\d{1,3})\))$/i.exec(text)) && clean(m[1])) return { name: clean(m[1]), quantity: m[2] || m[3] };
+  if ((m = /^(.+?)(?:\s+[x×]\s*(\d{1,3})|\s*\((\d{1,3})\))$/i.exec(text)) && clean(m[1])) return { name: clean(m[1]), quantity: m[2] || m[3] };   // 0.99.1: the x needs a space before it, so "Weetabix 24" stays whole
+  // 0.99.1: the amount at the end: "Oreos 2 packs", "Oreos - 2 packs", "Oreos (2 packs)", "beans 4 tins", "milk 2 litres", "Oreos 2pk"
+  if ((m = new RegExp(`^(.+?)[\\s,:\\-–(]+${NUM}\\s*(${UNIT})\\)?$`, 'i').exec(text)) && clean(m[1]) && /[a-z]/i.test(m[1]) && !NOT_COUNT.test(clean(m[1])))
+    return { name: clean(m[1]).replace(/[\s,:\-–]+$/, ''), quantity: clean(`${m[2]} ${m[3]}`.replace(/(\d)\s+(kg|g|ml|cl|l)$/i, '$1$2')) };
+  // 0.99.1: a plain count at the end, 1–12: "Oreos 2", "bananas 3", "Oreos - 2". Bigger numbers are usually pack sizes ("Tea bags 80").
+  if ((m = /^(.+?)[\s,:\-–]+(\d{1,2})$/.exec(text)) && Number(m[2]) >= 1 && Number(m[2]) <= 12 && /[a-z]/i.test(m[1]) && !NOT_COUNT.test(clean(m[1])) && !/\d$/.test(clean(m[1])))
+    return { name: clean(m[1]), quantity: m[2] };
   return { name: text, quantity: '' };
 }
 

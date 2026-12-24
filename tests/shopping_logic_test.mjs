@@ -13,6 +13,15 @@ const eq = (a, b, m) => { const ok = JSON.stringify(a) === JSON.stringify(b); ok
  ['  bread  ', 'bread', ''], ['12 eggs', 'eggs', '12'], ['a dozen eggs', 'eggs', 'a dozen'], ['2 litres', '2 litres', '']
 ].forEach(([t, n, q]) => eq(parseQuantity(t), { name: n, quantity: q }, `qty ${t}`));
 
+// 0.99.1: amounts at the end, number words, and names that only look like numbers
+[['Oreos 2 packs', 'Oreos', '2 packs'], ['Oreos 2', 'Oreos', '2'], ['Oreos - 2 packs', 'Oreos', '2 packs'], ['Oreos, 2 packs', 'Oreos', '2 packs'],
+ ['Oreos (2 packs)', 'Oreos', '2 packs'], ['two packs of Oreos', 'Oreos', '2 packs'], ['Two packs of Oreos', 'Oreos', '2 packs'], ['Oreos two packs', 'Oreos', '2 packs'],
+ ['2 packs of Oreos', 'Oreos', '2 packs'], ['Heinz beans 4 tins', 'Heinz beans', '4 tins'], ['Milk 2 litres', 'Milk', '2 litres'], ['Coke 6 cans', 'Coke', '6 cans'],
+ ['bananas 3', 'bananas', '3'], ['Three apples', 'apples', '3'], ['a couple of lemons', 'lemons', '2'], ['milk x 2', 'milk', '2'],
+ ['Size 4 nappies', 'Size 4 nappies', ''], ['iPhone 15', 'iPhone 15', ''], ['Tea bags 80', 'Tea bags 80', ''], ['Weetabix 24', 'Weetabix 24', ''],
+ ['One Direction CD', 'One Direction CD', ''], ['Five Guys voucher', 'Five Guys voucher', ''], ['Vitamin B12', 'Vitamin B12', ''], ['Factor 50 suncream', 'Factor 50 suncream', ''],
+ ['Year 2 book', 'Year 2 book', ''], ['PS5', 'PS5', '']
+].forEach(([t, n, q]) => eq(parseQuantity(t), { name: n, quantity: q }, `qty 0.99.1 ${t}`));
 eq(parseItem('2 litres of milk'), { name: 'milk', quantity: '2 litres', category: 'dairy' }, 'parseItem');
 eq(parseItem('x'.repeat(200)).name.length, 80, 'name cap');
 eq(describe({ name: 'milk', quantity: '2' }), '2 × milk', 'describe');

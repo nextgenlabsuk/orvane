@@ -11,6 +11,7 @@ import { matchReceipt, toListItems, listNameFor, gbp, fitSize, normaliseReceipt,
 import { LIMITS, cleanItems, uniqueName } from './shoplists-logic.js';
 import { getPref, setPref } from './prefs.js';
 import { trolley, guessCategory } from './shopping-logic.js';
+import { boughtChange } from './stock-logic.js';
 
 export function initReceipt(DM) {
   const { Store, Account, UI, Modal } = DM;
@@ -29,7 +30,7 @@ export function initReceipt(DM) {
   const vBody = $('#rcvBody'); let viewId = '';
 
   // st.mode: 'reading' | 'review' | 'error'
-  let st = { mode: 'reading', receipt: null, matches: [], keep: [], tick: true, save: false, listName: '', spend: false, error: '', used: null, limit: null };
+  let st = { mode: 'reading', receipt: null, matches: [], keep: [], tick: true, save: false, listName: '', spend: false, kitchen: true, error: '', used: null, limit: null };
 
   /* ---- the photo: shrink to ≤ 1600 px JPEG on the phone, so it's quick to send and costs less to read ---- */
   function loadImage(f) {
@@ -86,7 +87,7 @@ export function initReceipt(DM) {
     const already = getPref('receiptSeen');
     const key = `${r.store}|${r.totalPence}|${r.items.length}`;
     st = { ...st, mode: 'review', receipt: r, matches, keep: r.items.map(() => true), tick: matches.length > 0, save: false,
-      listName: listNameFor(r.store), spend: r.totalPence !== null && !(already && already.key === key && already.day === todayStr()), key };
+      listName: listNameFor(r.store), kitchen: getPref('rcKitchen') !== false, spend: r.totalPence !== null && !(already && already.key === key && already.day === todayStr()), key };
     draw();
   }
 
@@ -109,7 +110,7 @@ export function initReceipt(DM) {
         <label><input type="checkbox" data-rc-keep="${i}"${st.keep[i] ? ' checked' : ''}>
           <span class="rc-item__name">${esc(it.name)}${it.quantity > 1 ? ` <span class="shop__qty">×${it.quantity}</span>` : ''}${onList.has(i) ? `<span class="rc-tag">${icon('check')} On your list${onList.get(i).toLowerCase() !== it.name.toLowerCase() ? `: ${esc(onList.get(i))}` : ''}</span>` : ''}</span>
           <span class="rc-item__p">${it.pence !== null ? esc(gbp(it.pence)) : ''}</span></label></li>`).join('');
-    const tickN = st.matches.filter((m) => st.keep[m.line]).length;
+    const tickN = st.matches.filter((m) => st.keep[m.line]).length, kitchenN = kitchenLines().length;
     body.innerHTML = `
       <p class="rc-sum"><strong>${esc(r.store || 'Your shop')}</strong>${r.totalPence !== null ? ` · ${esc(gbp(r.totalPence))}` : ''} · ${n} ${n === 1 ? 'item' : 'items'}</p>
       <p class="fine">Check the list. Untick anything that was read wrongly or that you don’t want.</p>
@@ -117,6 +118,7 @@ export function initReceipt(DM) {
       <div class="rc-opts" role="group" aria-label="What to do with it">
         ${st.matches.length ? `<label class="rc-opt"><input type="checkbox" data-rc-opt="tick"${st.tick ? ' checked' : ''}><span><strong>Tick off ${tickN} on your shopping list</strong><small>They move to In the trolley.</small></span></label>`
           : `<p class="rc-opt rc-opt--none">${icon('info')}<span>Nothing on your shopping list matches this receipt.</span></p>`}
+        ${kitchenN ? `<label class="rc-opt"><input type="checkbox" data-rc-opt="kitchen"${st.kitchen ? ' checked' : ''}><span><strong>Add ${st.tick && tickN ? `the other ${kitchenN}` : kitchenN} to the kitchen</strong><small>${st.tick && tickN ? 'What you tick off goes in anyway. This adds the rest, for ' : 'For '}Shopping › In the kitchen.</small></span></label>` : ''}
         <label class="rc-opt"><input type="checkbox" data-rc-opt="save"${st.save ? ' checked' : ''}><span><strong>Save as a list</strong><small>To add the same shop again next time.</small></span></label>
         ${st.save ? `<div class="field rc-name"><label class="field__label" for="rcListName">List name</label><input class="input" id="rcListName" type="text" maxlength="${LIMITS.name}" value="${esc(st.listName)}"></div>` : ''}
         ${r.totalPence !== null ? `<label class="rc-opt"><input type="checkbox" data-rc-opt="spend"${st.spend ? ' checked' : ''}><span><strong>Log ${esc(gbp(r.totalPence))} in Money</strong><small>As Food &amp; drink spending today.</small></span></label>` : ''}
@@ -131,10 +133,18 @@ export function initReceipt(DM) {
   });
   body.addEventListener('input', (e) => { if (e.target.id === 'rcListName') st.listName = e.target.value; });
 
+  /** 0.100.1: receipt lines that go straight into the kitchen: kept, and not ones being ticked off on the list (ticking
+   *  already adds those, see stock.js), so nothing is counted twice. → [{ name, quantity }] */
+  function kitchenLines() {
+    const r = st.receipt; if (!r) return [];
+    const ticking = new Set(st.tick ? st.matches.filter((m) => { const s = Store.get('shopping', m.shopId); return s && !s.checked; }).map((m) => m.line) : []);
+    return r.items.filter((it, i) => st.keep[i] && !ticking.has(i));
+  }
   function done() {
     const r = st.receipt; if (!r) return;
     const items = r.items.filter((_, i) => st.keep[i]);
     const undo = []; const said = [];
+    const toKitchen = st.kitchen ? kitchenLines() : [];   // worked out before ticking off, or the ticked ones would count twice
     if (st.tick) {
       const ids = st.matches.filter((m) => st.keep[m.line]).map((m) => m.shopId).filter((id) => { const s = Store.get('shopping', id); return s && !s.checked; });
       ids.forEach((id) => Store.update('shopping', id, { checked: true }));
@@ -148,6 +158,20 @@ export function initReceipt(DM) {
         if (rec) { said.push(`saved as “${name}”`); undo.push(() => Store.remove('shoplists', rec.id)); }
       }
     }
+    if (st.kitchen) {     // 0.100.1: the rest of the receipt into the kitchen
+      const made = [], topped = [];
+      for (const it of toKitchen) {
+        const stock = Store.state.household.filter((h) => h.kind === 'stock');
+        const ch = boughtChange(stock, { name: it.name, quantity: it.quantity > 1 ? String(it.quantity) : '' }); if (!ch) continue;
+        if (ch.update) { const was = Store.get('household', ch.update.id); topped.push({ id: ch.update.id, count: was ? was.count : 0 }); Store.update('household', ch.update.id, { count: ch.update.count }); }
+        else { const rec = Store.add('household', ch.create); if (rec) made.push(rec.id); }
+      }
+      if (made.length + topped.length) {
+        said.push(`${made.length + topped.length} in the kitchen`);
+        undo.push(() => { made.forEach((id) => Store.remove('household', id)); topped.forEach((t) => Store.get('household', t.id) && Store.update('household', t.id, { count: t.count })); });
+      }
+    }
+    if (st.receipt) setPref('rcKitchen', !!st.kitchen);
     let spendId = '';
     if (st.spend && r.totalPence > 0) {
       const rec = Store.add('household', { kind: 'spend', title: cleanText(r.store, 40) || 'Shopping', text: '', pence: r.totalPence, date: todayStr(), cat: 'food' });

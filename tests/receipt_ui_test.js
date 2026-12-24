@@ -40,6 +40,7 @@ const RECEIPT = { isReceipt: true, store: 'Morrisons', totalPence: 3997, items: 
   }, { L, RECEIPT });
   await wait(500);
 
+  await page.waitForSelector('.shop__scan', { state: 'visible', timeout: 15000 }).catch(() => {});   // can be slow to draw when the machine is busy
   ok('Scan a receipt button in Shopping', await page.isVisible('[data-action="receipt-scan"]'));
   // free: Premium sheet, no photo picker, nothing sent
   await page.click('.shop__scan'); await wait(400);
@@ -74,6 +75,7 @@ const RECEIPT = { isReceipt: true, store: 'Morrisons', totalPence: 3997, items: 
   // untick Bread's line → only 1 to tick off
   await page.click('[data-rc-keep="0"]');
   ok('unticking a line updates the count', /Tick off 1 on your shopping list/.test(await page.textContent('#rcBody')) && await page.$('.rc-item.is-off'));
+  ok('0.100.1 kitchen: "Add the other 2 to the kitchen", on by default', /Add the other 2 to the kitchen/.test(await page.textContent('#rcBody')) && await page.isChecked('[data-rc-opt="kitchen"]'));
   await page.click('[data-rc-opt="save"]');
   ok('save as list shows the name box', await page.inputValue('#rcListName') !== '' && /Morrisons/.test(await page.inputValue('#rcListName')));
   await page.fill('#rcListName', 'Big shop');
@@ -87,11 +89,14 @@ const RECEIPT = { isReceipt: true, store: 'Morrisons', totalPence: 3997, items: 
   const rc1 = await page.evaluate(() => DAYMATE.Store.state.receipts[0]);
   ok('0.99.3 Done: receipt kept (kept lines only, linked to the spending)', rc1 && rc1.store === 'Morrisons' && rc1.totalPence === 3997 && rc1.items.length === 3 && rc1.spendId === st1.spend[0].id, JSON.stringify(rc1));
   ok('Done: £39.97 logged as Food & drink spending today', st1.spend.length === 1 && st1.spend[0].pence === 3997 && st1.spend[0].cat === 'food' && st1.spend[0].title === 'Morrisons');
-  ok('sheet closed + toast says what happened', !(await page.isVisible('#m-receipt')) && /ticked off.*saved as “Big shop”.*£39\.97 logged.*kept in Receipts/.test(await page.textContent('#toasts')));
+  ok('sheet closed + toast says what happened', !(await page.isVisible('#m-receipt')) && /ticked off.*saved as “Big shop”.*2 in the kitchen.*£39\.97 logged.*kept in Receipts/.test(await page.textContent('#toasts')), await page.textContent('#toasts'));
+  const kit = await page.evaluate(() => DAYMATE.Store.state.household.filter((h) => h.kind === 'stock').map((h) => `${h.title}:${h.count}`).sort().join());
+  ok('0.100.1 kitchen: the rest of the receipt went in once, the ticked Oreos via the list (no double count), the unticked line not at all', kit === 'Icing sugar:1,Monster Ultra:1,Oreos:2', kit);
   await shot('done');
   await page.click('#toasts [data-action], #toasts button'); await wait(300);
   const st2 = await page.evaluate(() => { const S = DAYMATE.Store.state; return { oreos: S.shopping.find((s) => s.name === 'Oreos').checked, list: !!S.shoplists.find((l) => l.name === 'Big shop'), spend: S.household.filter((h) => h.kind === 'spend').length, receipts: S.receipts.length }; });
   ok('Undo puts everything back (receipt too)', st2.oreos === false && !st2.list && st2.spend === 0 && st2.receipts === 0, JSON.stringify(st2));
+  ok('0.100.1 Undo empties the kitchen again', await page.evaluate(() => DAYMATE.Store.state.household.filter((h) => h.kind === 'stock').length) === 0);
 
   // same receipt again today: spending not ticked by default (no double logging)
   await page.evaluate(() => { const S = DAYMATE.Store; S.add('household', { kind: 'spend', title: 'Morrisons', text: '', pence: 3997, date: DAYMATE.helpers.todayStr(), cat: 'food' }); });

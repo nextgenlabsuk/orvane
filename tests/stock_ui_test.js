@@ -34,6 +34,7 @@ const L = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', S = 'bbbbbbbb-bbbb-4bbb-8bbb-b
   await wait(500);
   const stockOf = (name) => page.evaluate((n) => { const s = DAYMATE.Store.state.household.find((h) => h.kind === 'stock' && h.title === n); return s ? s.count : null; }, name);
 
+  await page.waitForSelector('.shop-mode', { state: 'visible', timeout: 15000 }).catch(() => {});   // slow to draw on a busy machine
   ok('List · In the kitchen switch, List on by default', await page.isVisible('.shop-mode') && await page.isVisible('.shop-mode [data-mode="list"].is-on') && await page.isVisible('#shoppingInput'));
   await page.click('.shop-mode [data-mode="stock"]'); await wait(200);
   ok('In the kitchen: list hidden, empty state shown', !(await page.isVisible('#shoppingInput')) && await page.isVisible('#stockInput') && /Nothing in the kitchen yet/.test(await page.textContent('#stockPanel')));
@@ -90,6 +91,26 @@ const L = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', S = 'bbbbbbbb-bbbb-4bbb-8bbb-b
   await wait(300);
   const st = await page.evaluate(() => ({ ticked: DAYMATE.Store.state.shopping.some((s) => s.name === 'Oreos' && s.checked) }));
   ok('a tick that arrives by sync (partner) is not added a second time here', st.ticked && await stockOf('Oreos') === before, `ticked ${st.ticked} oreos ${await stockOf('Oreos')}`);
+  // 0.100.1 Add past shopping: a ticked item not in the kitchen yet, and a saved receipt
+  await page.evaluate(() => { const S = DAYMATE.Store; S.add('shopping', { name: 'Ketchup', quantity: '', category: 'other', checked: true });
+    const d = new Date(); const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    S.add('receipts', { store: 'Aldi', date: ymd, totalPence: 500, items: [{ name: 'Pasta', quantity: 2, pence: 100 }, { name: 'Rice', quantity: 1, pence: 90 }], spendId: '' }); DAYMATE.views.renderAll(); });
+  await page.evaluate(() => { const r = DAYMATE.Store.state.household.find((h) => h.kind === 'stock' && h.title === 'Ketchup'); if (r) DAYMATE.Store.remove('household', r.id); DAYMATE.views.renderAll(); });
+  await wait(300);
+  ok('Add past shopping button shows how many', /Add past shopping\s*3/.test(await page.textContent('[data-action="stock-import"]')), await page.textContent('[data-action="stock-import"]').catch(() => 'none'));
+  await page.click('[data-action="stock-import"]'); await wait(300);
+  ok('sheet lists Ketchup, Pasta ×2 and Rice, all ticked', await page.isVisible('#m-stockimport') && (await page.$$('#stiBody [data-sti]')).length === 3 && await page.textContent('#stiBody .sti__row:has-text("Pasta") output') === '2');
+  await page.uncheck('#stiBody .sti__row:has-text("Rice") input'); await wait(150);
+  await page.click('#stiBody .sti__row:has-text("Ketchup") [data-action="sti-step"][data-d="1"]'); await wait(150);
+  ok('untick + step: button says Add 2', /Add 2 to the kitchen/.test(await page.textContent('[data-action="sti-add"]')) && await page.isChecked('#stiBody .sti__row:has-text("Ketchup") input'));
+  await page.click('[data-action="sti-add"]'); await wait(300);
+  ok('adds the chosen ones with their amounts', await stockOf('Ketchup') === 2 && await stockOf('Pasta') === 2 && await stockOf('Rice') === null && !(await page.isVisible('#m-stockimport')));
+  await page.locator('#toasts > *', { hasText: 'Added 2 to the kitchen' }).locator('button', { hasText: 'Undo' }).click(); await wait(250);
+  ok('undo takes them out again', await stockOf('Ketchup') === null && await stockOf('Pasta') === null);
+  await page.click('[data-action="stock-import"]'); await wait(300);
+  await page.click('[data-action="sti-add"]'); await wait(300);
+  ok('after adding everything, the button goes away', !(await page.$('[data-action="stock-import"]')));
+
   // the switch is remembered
   await page.reload(); await page.waitForFunction(() => window.DAYMATE); await wait(500);
   await page.evaluate(() => { location.hash = '#/household/shopping'; }); await wait(400);

@@ -1,5 +1,5 @@
 // Run: node tests/stock_logic_test.mjs — 0.99.4 Kitchen stock: adding bought items, steps, groups, storage form.
-import { boughtChange, stepStock, stockGroups, findStock, MAX_STOCK_ITEMS } from '../app/js/stock-logic.js';
+import { boughtChange, stepStock, stockGroups, findStock, pastShopping, MAX_STOCK_ITEMS } from '../app/js/stock-logic.js';
 import { encode, decode, normalise } from '../app/js/household-logic.js';
 import { toRow, fromRow, SHARED_KINDS } from '../app/js/mapping.js';
 let pass = 0, fail = 0;
@@ -34,4 +34,19 @@ const row = toRow('household', { id: '33333333-3333-4333-8333-333333333333', ...
 ok(row.category === 'stock' && row.label === 'Oreos' && row.value === '{"n":3,"c":"other"}' && row.circle_id === '99999999-9999-4999-8999-999999999999', 'toRow: shared row with the circle id');
 const back = fromRow('household_info', { ...row, synced_at: 'x' });
 eq([back.kind, back.title, back.count, back.cat], ['stock', 'Oreos', 3, 'other'], 'fromRow round trip');
+// 0.100.1 Add past shopping
+{
+  const P = pastShopping({ today: '2026-12-24',
+    shopping: [{ name: 'Oreos', quantity: '2 packs', checked: true }, { name: 'Bananas', checked: false }, { name: 'Bread', checked: true }, { name: 'Ham', quantity: '', checked: true }],
+    receipts: [{ date: '2026-12-20', items: [{ name: "oreo's", quantity: 3 }, { name: 'Eggs', quantity: 1 }, { name: 'Ham', quantity: 1 }] }, { date: '2026-10-01', items: [{ name: 'Old jam', quantity: 1 }] }, { date: '2026-12-26', items: [{ name: 'Future', quantity: 1 }] }],
+    stock: [{ kind: 'stock', title: 'bread', count: 0 }] });
+  eq(P.map((p) => p.name), ['Eggs', 'Ham', 'Oreos'], 'past shopping: ticked + recent receipts, A–Z');
+  ok(!P.some((p) => p.name === 'Bananas'), 'past shopping: unticked items are left out');
+  ok(!P.some((p) => /bread/i.test(p.name)), 'past shopping: already in the kitchen (even run out) is left out');
+  ok(!P.some((p) => /jam|future/i.test(p.name)), 'past shopping: receipts older than 30 days or in the future are left out');
+  const o = P.find((p) => p.name === 'Oreos');
+  ok(o.count === 3 && o.from === 'both', `past shopping: same thing from list + receipt counts once, bigger amount (${JSON.stringify(o)})`);
+  ok(P.find((p) => p.name === 'Eggs').cat === 'dairy', 'past shopping: aisle guessed for receipt lines');
+  eq(pastShopping({}), [], 'past shopping: nothing → empty');
+}
 console.log(`stock_logic: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

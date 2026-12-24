@@ -48,7 +48,8 @@ const y = (page) => page.evaluate(() => Math.round(window.scrollY || (document.s
     const after2 = await y(page);
     ok(`${theme}: a new item arriving doesn't throw you to the top`, Math.abs(after2 - before) <= 80, `${before} → ${after2}`);
     // ticking an item low on the page
-    await page.evaluate(() => window.scrollTo(0, 900)); await page.waitForTimeout(150); const b3 = await y(page);
+    // 0.99.4: put the item on screen first (with the Past receipts link it sat just below the screen, so the click itself scrolled)
+    await page.evaluate(() => { window.scrollTo(0, 900); const el = document.querySelectorAll('#view-household #shoppingList .shop__item.is-checked [data-action="toggle-shop"]')[5]; if (el && el.getBoundingClientRect().bottom > innerHeight - 20) window.scrollBy(0, el.getBoundingClientRect().bottom - innerHeight + 120); }); await page.waitForTimeout(150); const b3 = await y(page);
     await page.click('#view-household #shoppingList .shop__item.is-checked [data-action="toggle-shop"] >> nth=5'); await page.waitForTimeout(300);
     ok(`${theme}: unticking an item down the list keeps your place`, Math.abs((await y(page)) - b3) <= 80, `${b3} → ${await y(page)}`);
 

@@ -1,6 +1,7 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
+  { v: '0.99.7', title: 'In the kitchen', lines: ['Shopping › In the kitchen: what you tick off lands here. Tap − as you use things up.', 'When something runs out, one tap puts it back on your list. Shared with your partner.'] },
   { v: '0.99.6', title: 'The new Bold look', lines: ['Hivora has a fresh look: colour-coded tiles and bigger, clearer numbers.', 'Prefer the old look? Turn off Bold look in Settings › Appearance.'] },
   { v: '0.99.5', title: 'Household tabs, all in view', lines: ['Household’s six tabs now sit in two rows of three, so Helpers and Notes are never hidden.'] },
   { v: '0.99.3', title: 'Your receipts', lines: ['Scanned receipts are now kept in Money › Expenses › Receipts, private to you.', 'Open one to see every item, add it all to your list again or save it as a list.'] },

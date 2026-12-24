@@ -44,7 +44,7 @@
   const APP = {
     name: 'Hivora',
     tagline: 'Your Life, Better Organised.',
-    version: '0.99.6',
+    version: '0.99.7',
     stage: 3,
     storageKey: 'daymate:v1',          // anonymous / signed-out data (unchanged from Part 1)
     userKeyPrefix: 'daymate:u:',       // per-user cache once signed in
@@ -519,7 +519,7 @@
             if (Array.isArray(raw.household)) {
         const every = ['', 'daily', 'weekly', 'fortnightly', 'monthly'];
         raw.household.forEach((h) => {
-          if (!h || typeof h !== 'object' || !['note', 'date', 'chore', 'amount', 'budget', 'spend', 'income', 'balance'].includes(h.kind)) return;
+          if (!h || typeof h !== 'object' || !['note', 'date', 'chore', 'amount', 'budget', 'spend', 'income', 'balance', 'stock'].includes(h.kind)) return;
           const title = cleanText(h.title, 80);
           if (!title) return;
           const rec = { id: id(h.id), kind: h.kind, title, text: cleanMultiline(h.text, h.kind === 'note' ? 500 : 300), createdAt: stamp(h.createdAt), updatedAt: stamp(h.updatedAt) };
@@ -539,6 +539,7 @@
             if (h.kind === 'budget' && !['food', 'bills', 'transport', 'home', 'kids', 'fun', 'health', 'other'].includes(rec.title)) return;
             if (h.kind === 'spend') { if (!isValidDate(h.date) || h.pence < 1) return; rec.date = h.date; rec.cat = ['food', 'bills', 'transport', 'home', 'kids', 'fun', 'health', 'other'].includes(h.cat) ? h.cat : 'other'; }
           }
+          if (h.kind === 'stock') { rec.text = ''; rec.count = Number.isInteger(h.count) ? Math.max(0, Math.min(999, h.count)) : 0; rec.cat = SHOP_CAT_KEYS.includes(h.cat) ? h.cat : 'other'; }   // 0.99.4 Kitchen stock
           if (h.kind === 'date') { if (!isValidDate(h.date)) return; rec.date = h.date; rec.repeat = ['yearly', 'monthly'].includes(h.repeat) ? h.repeat : ''; }
           if (h.kind === 'chore') {
             rec.every = every.includes(h.every) ? h.every : '';

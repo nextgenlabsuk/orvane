@@ -456,6 +456,22 @@
 
   <!-- Reminder / event -->
   <!-- 0.97.0 Send to partner (js/nudge.js) -->
+  <!-- 0.99.2: Scan a receipt (Premium). Filled by js/receipt.js -->
+  <div class="modal" id="m-receipt" hidden>
+    <div class="modal__scrim" data-action="close-modal"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="rcTitle">
+      <div class="sheet__head">
+        <span class="sheet__grab" aria-hidden="true"></span>
+        <div class="sheet__titlebar">
+          <h2 id="rcTitle">From your receipt</h2>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button>
+        </div>
+      </div>
+      <div class="sheet__scroll" id="rcBody" aria-live="polite"></div>
+    </section>
+  </div>
+  <input type="file" id="rcFile" accept="image/jpeg,image/png,image/webp,image/heic,image/*" hidden aria-hidden="true" tabindex="-1">
+
   <div class="modal" id="m-nudge" hidden>
     <div class="modal__scrim" data-action="close-modal"></div>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="nudgeTitle">

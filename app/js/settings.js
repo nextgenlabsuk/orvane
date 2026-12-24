@@ -16,9 +16,10 @@ import { lookSettingsHtml, lookSummary } from './look.js';
 import { widgetsSettingsHtml } from './homewidgets.js';
 import { pagesSettingsHtml } from './pagewidgets.js';
 import { NOTES } from './whatsnew.js';
+import { Duplicates } from './duplicates.js';
 import { admin, checkAdmin, loadStats, adminHtml } from './admin.js';
 import { feedbackLinks } from './feedbackfoot.js';
-import { PREVIEWS, previewId, setPreview } from './preview.js';
+import { PREVIEWS, previewId, setPreview, resetPreview, ADMIN_ONLY } from './preview.js';
 import { navSettingsHtml, navName } from './navmenu.js';
 import { read as uiRead, save as uiSave, apply as uiApply, summary as uiSummary, TEXT_SIZES, MIN as UI_MIN, MAX as UI_MAX, STEP as UI_STEP, DEFAULTS as UI_DEFAULTS, isDefault as uiIsDefault, effectiveSize as uiEffective } from './uiscale.js';
 
@@ -59,6 +60,7 @@ export const SETTINGS_INDEX = [
     ['data', 'Download a backup', 'backup export download data save'],
     ['data', 'Import a calendar', 'import calendar ics ical events google apple outlook file'],
     ['data', 'Erase all data', 'erase delete reset clear data'],
+    ['duplicates', 'Find duplicates', 'duplicate duplicates double twice copies copy same delete tidy clean up'],
     ['data', 'Sync status', 'sync status cloud account offline'],
     ['displays', 'Paired displays', 'kitchen display tablet tv screen pair paired remove revoke night clock rename fully kiosk'],
     ['help', 'Run setup again', 'setup start onboarding wizard welcome layout first run tour'],
@@ -84,6 +86,7 @@ export function initSettingsHub(DM) {
     privacy:       { title: 'Privacy & Data', icon: 'shield', desc: 'Analytics, permissions, backup, sync and erasing data' },
     help:          { title: 'Help & About', icon: 'info', desc: 'FAQs, contact, version and what’s new' },
     displays:      { title: 'Paired displays', icon: 'device', desc: 'Kitchen displays showing your day: rename, night clock, remove' },
+    duplicates:    { title: 'Find duplicates', icon: 'copy', desc: 'Things that are there twice, so you can delete one' },
     admin:         { title: 'Admin', icon: 'chart', desc: 'Hivora at a glance. Totals only, never anyone’s data.' },
   };
   const INDEX = SETTINGS_INDEX;
@@ -190,7 +193,8 @@ export function initSettingsHub(DM) {
     weatherOnly() { return weatherSettings(); },
     navigation() { return navSettingsHtml(DM); },
     appearance() {
-      return `${lookSettingsHtml(DM)}${widgetsSettingsHtml(DM)}${pagesSettingsHtml(DM)}
+      return `<h3 class="group-title">Look</h3><div class="rows">${sw({ action: 'look-bold', icon: 'grid', title: 'Bold look', sub: 'Colour-coded tiles and bigger numbers. Turn off for the classic look.', on: previewId() === 'bold' })}</div>
+      ${lookSettingsHtml(DM)}${widgetsSettingsHtml(DM)}${pagesSettingsHtml(DM)}
       <h3 class="group-title">Reset customisation</h3>
       <div class="rows">
         <button type="button" class="row" data-action="look-reset-theme"><span class="row__icon">${icon('repeat')}</span><span class="row__text"><strong>Back to the Hivora theme</strong><small>Theme, accent colour and background. Your layout stays.</small></span></button>
@@ -233,7 +237,8 @@ export function initSettingsHub(DM) {
         ${adminHtml(esc, icon)}`;
     },
     ai(info) { return `${content.aiOnly(info)}<h3 class="group-title">Weather &amp; location</h3>${content.weatherOnly()}`; },
-    privacy(info) { return `${content.privacyOnly()}<h3 class="group-title">Your data</h3>${content.dataOnly(info)}`; },
+    privacy(info) { return `${content.privacyOnly()}<h3 class="group-title">Your data</h3><div class="rows">${pageRow('duplicates', { sub: 'Bills, pay, lists and more that are there twice', value: '' })}</div>${content.dataOnly(info)}`; },
+    duplicates() { return Duplicates.pageHtml(); },   // 0.100.3
     help(info) {
       const fb = mail ? feedbackLinks(mail, DM.APP.version, navigator.userAgent) : {};
       return `<div class="rows">
@@ -373,7 +378,8 @@ export function initSettingsHub(DM) {
   function guardPreview() {
     if (!previewId()) return;
     const u = Account.user;
-    if (!u ? Account.authResolved : (admin.uid === u.id && !admin.checking && !admin.is)) setPreview('');
+    if (!ADMIN_ONLY.includes(previewId())) return;   // 0.99.6: only test looks (Ledger) are admin-only; Bold is everyone's
+    if (!u ? Account.authResolved : (admin.uid === u.id && !admin.checking && !admin.is)) resetPreview();
   }
 
   function draw() {
@@ -425,6 +431,7 @@ export function initSettingsHub(DM) {
 
   DM.registerActions({
     'admin-refresh': () => loadStats(redraw),
+    'look-bold': () => { setPreview(previewId() === 'bold' ? '' : 'bold'); hub.keep = true; draw(); const b = document.querySelector('[data-action="look-bold"]'); if (b) b.focus(); },   // 0.99.6
     'admin-preview': (el) => { if (!admin.is) return; const id = (el && el.dataset.id) || 'ledger'; setPreview(previewId() === id ? '' : id); hub.keep = true; draw(); const b = document.querySelector(`[data-action="admin-preview"][data-id="${id}"]`); if (b) b.focus(); },
     /* 0.70.0 Display & Accessibility */
     'ds-text': (el) => { uiSave({ ...uiRead(), text: el.dataset.v }); hub.keep = true; draw(); const b = document.querySelector(`.ds-seg__b--${el.dataset.v}`); if (b) b.focus(); },

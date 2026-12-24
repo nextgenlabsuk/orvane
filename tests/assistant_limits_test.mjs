@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'dm-ai-'));
-for (const f of ['logic.ts', 'providers.ts', 'trust.ts']) fs.copyFileSync(`supabase/functions/assistant/${f}`, path.join(tmp, f));
+for (const f of ['logic.ts', 'providers.ts', 'trust.ts', 'receipt.ts']) fs.copyFileSync(`supabase/functions/assistant/${f}`, path.join(tmp, f));
 fs.writeFileSync(path.join(tmp, 'index.ts'), fs.readFileSync('supabase/functions/assistant/index.ts', 'utf8').replace('npm:@supabase/supabase-js@2', './fake.ts'));
 fs.writeFileSync(path.join(tmp, 'fake.ts'), `
 export const st: any = { premium: new Set(), usage: new Map(), settings: null, consent: true, convs: 0, rpcLog: [], pastMessages: [], failSettings: false, today: '2026-12-05' };
@@ -42,6 +42,7 @@ globalThis.fetch = async (url, init) => {
   if (gem.mode === 'empty') return Response.json({ candidates: [], promptFeedback: { blockReason: 'SAFETY' } });
   if (gem.mode === 'truncated') return Response.json({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: '{"reply":"Adding' }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 1000 } });
   if (gem.mode === 'dropped') return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ reply: 'Done', proposals: [{ op: 'delete', ref: 'zz9' }, { op: 'add', kind: 'task', title: 'Buy milk', date: '2026-12-06' }] }) }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10 } });
+  if (gem.mode === 'receipt') return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(gem.receipt) }] } }], usageMetadata: { promptTokenCount: 1800, candidatesTokenCount: 300 } });
   const um = gem.noUsage ? undefined : { promptTokenCount: 1234, candidatesTokenCount: 56 };
   return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: 'Hi there', proposals: [] }) }] } }], usageMetadata: um });
 };
@@ -111,4 +112,26 @@ r = await msg(); ok(r.status === 200 && calls[0].contents.length < full && calls
 reset(); st.consent = false; r = await msg(); ok(r.status === 403 && r.body.error === 'consent_required' && !st.usage.size, 'no AI consent → refused, no allowance used');
 reset(); r = await handler(new Request('https://x', { method: 'GET' })); ok(r.status === 405, 'GET refused');
 
+
+// 0.99.2: receipt photos
+const IMG = 'A'.repeat(400);
+const RC = { is_receipt: true, store: 'Morrisons', total: 39.97, items: [{ name: 'Hovis bread', quantity: 2, amount: 2.78 }, { name: 'Oreo original twin', quantity: 1, amount: 2 }, { name: 'Balance before deductions', quantity: 1, amount: 39.97 }, { name: 'PAN ************4081', quantity: 1, amount: null }, { name: 'David.Gallop@morrisonsplc.co.uk', quantity: 1, amount: null }] };
+const rec = (extra = {}, who = U) => call({ action: 'receipt', image: IMG, mime: 'image/jpeg', ...extra }, who);
+resetFree(); r = await rec(); ok(r.status === 403 && r.body.error === 'premium_required' && !calls.length && !st.usage.size, 'receipt: free refused before any allowance or AI call');
+reset(); st.consent = false; r = await rec(); ok(r.status === 403 && r.body.error === 'consent_required' && !calls.length, 'receipt: needs the AI agreement');
+reset(); r = await rec({ mime: 'application/pdf' }); ok(r.status === 400 && r.body.error === 'bad_image' && !calls.length, 'receipt: wrong file type refused');
+reset(); r = await rec({ image: 'not base64 !!' }); ok(r.status === 400 && !calls.length, 'receipt: junk image refused');
+reset(); r = await rec({ image: 'A'.repeat(4_000_001) }); ok(r.status === 400 && !calls.length, 'receipt: oversized image refused');
+reset(); gem = { mode: 'receipt', receipt: RC }; r = await rec();
+ok(r.status === 200 && r.body.receipt.store === 'Morrisons' && r.body.receipt.totalPence === 3997, 'receipt: store + total in pence');
+ok(r.body.receipt.items.length === 2 && r.body.receipt.items[0].name === 'Hovis bread' && r.body.receipt.items[0].quantity === 2 && r.body.receipt.items[0].pence === 278, 'receipt: items kept; totals, card number and email dropped');
+ok(st.usage.get(U + '|' + st.today).count === 1 && r.body.used === 1 && r.body.limit === 15, 'receipt: uses one AI message');
+ok(calls[0].contents[0].parts[0].inlineData?.mimeType === 'image/jpeg' && calls[0].contents[0].parts[0].inlineData.data === IMG, 'receipt: photo sent to Gemini as inline data');
+ok(calls[0].generationConfig.responseSchema?.properties?.is_receipt && /receipt/i.test(calls[0].systemInstruction.parts[0].text), 'receipt: receipt schema + prompt used, not the chat ones');
+reset(); ENV.AI_RECEIPT_MODEL = 'better-model'; gem = { mode: 'receipt', receipt: RC }; const before = calls.length; r = await rec();
+ok(r.status === 200 && st.usage.get(U + '|' + st.today).model === 'gemini:better-model:receipt', 'receipt: AI_RECEIPT_MODEL used when set'); delete ENV.AI_RECEIPT_MODEL;
+reset(); gem = { mode: 'receipt', receipt: { is_receipt: false, items: [] } }; r = await rec(); ok(r.status === 200 && r.body.receipt.isReceipt === false && st.usage.get(U + '|' + st.today).count === 0, 'receipt: not a receipt → message given back');
+reset(); gem = { mode: '500' }; r = await rec(); ok(r.status === 502 && st.usage.get(U + '|' + st.today).count === 0, 'receipt: AI failure → message given back');
+reset(); for (let i = 0; i < 15; i++) await msg(); gem = { mode: 'receipt', receipt: RC }; const c0 = calls.length; r = await rec(); ok(r.status === 429 && calls.length === c0, 'receipt: daily limit reached → refused, AI not called');
+reset(); st.premium.clear(); st.premium.add(V); r = await rec({}, U); ok(r.status === 403, 'receipt: someone else\'s Premium does not count (only is_premium)');
 console.log(`assistant_limits: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

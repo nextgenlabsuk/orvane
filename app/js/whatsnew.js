@@ -1,7 +1,16 @@
 // "What's new": after an update, show a short summary once. Also the single list shown in Settings > Help & About.
 // To add a release: put a new entry FIRST in NOTES (version must equal APP.version) with 1-3 short plain lines.
 export const NOTES = [
-  { v: '0.99.1', title: 'Shopping understands amounts', lines: ['Type "Oreos 2 packs", "two packs of Oreos" or "bananas 3" and the amount is added for you.'] },
+  { v: '0.100.4', title: 'Shopping understands amounts', lines: ['Type "Oreos 2 packs", "two packs of Oreos" or "bananas 3" and the amount is added for you.'] },
+  { v: '0.100.3', title: 'Find duplicates', lines: ['Settings › Privacy & Data › Find duplicates shows anything that’s there twice: bills, pay, shopping, tasks and more.', 'Delete the copy you don’t want, with Undo. Money tells you if a bill or pay is doubled.'] },
+  { v: '0.100.2', title: 'Bank holidays and direct debits', lines: ['Pay or a bill moved early for Christmas? Tap Arrived early or Paid early on it in Money.', 'Direct debits now come off at midnight on the day they’re due, even before they’re ticked.'] },
+  { v: '0.100.1', title: 'Add past shopping', lines: ['In the kitchen, tap Add past shopping to bring in what you’ve already ticked off and your recent receipts.', 'Untick anything you’ve used up, then add the rest in one go.', 'Scanning a receipt now puts everything on it in the kitchen, not just what was on your list.'] },
+  { v: '0.100.0', title: 'Joint account', lines: ['Share a bank account? Turn on Joint account in Settings › Sharing to share your balance, spending and receipts.', 'Once you both turn it on, you see the same Money figures. It’s off unless you choose it.'] },
+  { v: '0.99.7', title: 'In the kitchen', lines: ['Shopping › In the kitchen: what you tick off lands here. Tap − as you use things up.', 'When something runs out, one tap puts it back on your list. Shared with your partner.'] },
+  { v: '0.99.6', title: 'The new Bold look', lines: ['Hivora has a fresh look: colour-coded tiles and bigger, clearer numbers.', 'Prefer the old look? Turn off Bold look in Settings › Appearance.'] },
+  { v: '0.99.5', title: 'Household tabs, all in view', lines: ['Household’s six tabs now sit in two rows of three, so Helpers and Notes are never hidden.'] },
+  { v: '0.99.3', title: 'Your receipts', lines: ['Scanned receipts are now kept in Money › Expenses › Receipts, private to you.', 'Open one to see every item, add it all to your list again or save it as a list.'] },
+  { v: '0.99.2', title: 'Scan a receipt', lines: ['Premium: in Shopping, tap Scan a receipt and snap your shop receipt.', 'Hivora ticks off what you bought, can save it as a list and logs what you paid.'] },
   { v: '0.99.0', title: 'Hivora AI is now Premium', lines: ['The AI assistant is now part of Premium, along with Budget and Plan my week.', 'Shared Premium counts: if your partner has Premium, you get the assistant too.'] },
   { v: '0.98.0', title: 'Send more to your partner', lines: ['Send tasks and chores to your partner too, not just shopping and appointments.', 'A send button now sits on Planner items, tasks, chores and your notifications.'] },
   { v: '0.97.0', title: 'Send to your partner', lines: ['Tap the send button on a shopping item or open an appointment to ask your partner: “Can you grab this?”', 'They get a notification and can tap On it or Got it. You see their answer on the item.'] },

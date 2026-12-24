@@ -41,12 +41,19 @@ export function initSharing(DM) {
     const others = c ? c.members.filter((m) => !m.me) : [];
     // One compact panel with a switch at the top (0.38.2). On = sharing (or waiting for a partner); turning it off asks first.
     const swRow = (o) => `<button type="button" class="row sp-switch share__sw" role="switch" aria-checked="${o.on}" data-action="${o.action}"><span class="row__icon row__icon--green">${icon('share')}</span><span class="row__text"><strong>${esc(o.title)}</strong><small>${esc(o.sub)}</small></span><span class="sw${o.on ? ' is-on' : ''}" aria-hidden="true"></span></button>`;
+    // 0.100.0 Joint account: my own switch, plus whether my partner shares theirs
+    const jointRow = (c, other) => {
+      const me = c.members.find((m) => m.me), mine = !!(me && me.shareMoney), theirs = !!(other && other.shareMoney), name = (other && other.name) || 'Your partner';
+      const sub = mine && theirs ? 'You both share your balance, spending and receipts' : mine ? `You share yours. ${name} hasn’t turned theirs on yet` : theirs ? `${name} shares theirs. Turn on to share yours too` : 'Share your bank balance, spending and receipts';
+      return `<button type="button" class="row sp-switch share__sw" role="switch" aria-checked="${mine}" data-action="share-money"><span class="row__icon row__icon--green">${icon('wallet')}</span><span class="row__text"><strong>Joint account</strong><small>${esc(sub)}</small></span><span class="sw${mine ? ' is-on' : ''}" aria-hidden="true"></span></button>`;
+    };
     const btnRow = (action, ic, title, sub) => `<button type="button" class="row" data-action="${action}"><span class="row__icon">${icon(ic)}</span><span class="row__text"><strong>${title}</strong>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
     let rows;
     if (c && others.length) {
       opening = false;
       rows = swRow({ on: true, action: 'share-leave', title: `Sharing with ${others[0].name || 'your partner'}`, sub: 'Shopping, household and more' })
-        + `<details class="share__more"><summary>What’s shared?</summary><p>You share the shopping list and Household chores, key dates and notes, and can both add, tick off and remove things.${c.eventsBills ? ` Calendar events and bills${c.incomeShare ? ' and pay' : ''} are shared one at a time: switch on Share when you add or edit one.` : ''} Money and everything else stay private. A <span class="shared-dot" aria-hidden="true"></span> green dot marks what you share.</p></details>`;
+        + `<details class="share__more"><summary>What’s shared?</summary><p>You share the shopping list and Household chores, key dates and notes, and can both add, tick off and remove things.${c.eventsBills ? ` Calendar events and bills${c.incomeShare ? ' and pay' : ''} are shared one at a time: switch on Share when you add or edit one.` : ''} ${c.jointMoney ? 'Your bank balance, spending and receipts stay private unless you turn on Joint account.' : 'Money and everything else stay private.'} A <span class="shared-dot" aria-hidden="true"></span> green dot marks what you share.</p></details>`
+        + (c.jointMoney ? jointRow(c, others[0]) : '');
     } else if (c) {
       opening = false;
       rows = swRow({ on: true, action: 'share-leave', title: 'Waiting for your partner', sub: code ? 'Give them this code. It works once, for 24 hours.' : 'Make a code to give them. Codes last 24 hours.' })
@@ -97,6 +104,22 @@ export function initSharing(DM) {
     if (r.ok) { opening = false; UI.toast(waiting ? 'Cancelled' : 'You’ve stopped sharing'); await refresh(); }
     else { message = sharingError(r.error); render(); }
   }
+  /** 0.100.0 Joint account: share MY bank balance, spending and receipts with my partner (or stop). Their switch is theirs. */
+  async function jointMoney(on) {
+    if (busy) return;
+    if (on) {
+      const c = Account.circle, other = c && c.members.find((m) => !m.me), name = (other && other.name) || 'your partner';
+      const yes = await confirmDialog({ title: 'Share your money?', message: `${name} will see your bank balance, the spending you log and your scanned receipts, so you both see the same figures. Turn it off any time. Best for a joint bank account.`, okLabel: 'Share' });
+      if (!yes) { render(); return; }
+    }
+    busy = true;
+    const r = await rpc('circle_set_share_money', { p_on: !!on });
+    busy = false;
+    if (r.ok === false) { UI.toast(r.error === 'unavailable' ? 'Joint account isn’t switched on yet.' : sharingError(r.error)); render(); return; }
+    if (session.sync && session.sync.resendMoney) session.sync.resendMoney();
+    UI.toast(on ? 'Your money is now shared' : 'Your money is private again');
+    await refresh();
+  }
   async function copy() {
     const text = prettyCode(code);
     try { await navigator.clipboard.writeText(text); UI.toast('Code copied'); }
@@ -111,6 +134,7 @@ export function initSharing(DM) {
     'share-join-go': () => join(),
     'share-leave': () => leave(),
     'share-copy': () => copy(),
+    'share-money': () => { const c = Account.circle, me = c && c.members.find((m) => m.me); jointMoney(!(me && me.shareMoney)); },
   });
   // The card lives on the main Settings screen (More). It is redrawn whenever that screen is drawn.
   let lastAsk = 0;

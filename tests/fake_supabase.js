@@ -2,7 +2,7 @@
 // real database enforces (per-user filtering, stale-write guard, synced_at stamping, dedupe keys).
 window.makeFakeBackend = () => {
   const tables = {};
-  ['tasks', 'appointments', 'reminders', 'shopping_items', 'shopping_lists', 'routines', 'household_info', 'meals', 'helpers', 'wellbeing_entries', 'memories', 'notifications'].forEach((t) => { tables[t] = []; });
+  ['tasks', 'appointments', 'reminders', 'shopping_items', 'shopping_lists', 'routines', 'household_info', 'meals', 'helpers', 'wellbeing_entries', 'memories', 'notifications', 'receipts'].forEach((t) => { tables[t] = []; });
   const settings = { profiles: [], user_preferences: [], notification_preferences: [], entitlements: [], display_devices: [] };   // display_devices rows carry user_id = owner_id here
   let tick = Date.parse('2030-01-01T00:00:00Z');
   const stamp = () => new Date((tick += 1000)).toISOString();
@@ -49,7 +49,8 @@ window.makeFakeBackend = () => {
         }
         const store = tables[this.t] || settings[this.t];
         if (!store) return { data: null, error: { code: 'PGRST205', message: "Could not find the table 'public." + this.t + "'" } };
-        const own = (r) => ((this.t === 'shopping_items' || this.t === 'meals' || this.t === 'helpers' || (this.t === 'household_info' && (['note', 'date', 'chore'].includes(r.category) || (be.eventsBills && r.category === 'amount') || (be.incomeShare && r.category === 'income'))) || (be.eventsBills && (this.t === 'appointments' || this.t === 'reminders'))) && r.circle_id && r.circle_id === myCircle()) || r[tables[this.t] ? 'user_id' : (this.t === 'profiles' ? 'id' : 'user_id')] === uid;
+        const own = (r) => ((this.t === 'shopping_items' || this.t === 'meals' || this.t === 'helpers' || (this.t === 'household_info' && (['note', 'date', 'chore', 'stock'].includes(r.category) || (be.eventsBills && r.category === 'amount') || (be.incomeShare && r.category === 'income'))) || (be.eventsBills && (this.t === 'appointments' || this.t === 'reminders'))) && r.circle_id && r.circle_id === myCircle())
+          || (be.jointMoney && r.circle_id && r.circle_id === myCircle() && (this.t === 'receipts' || (this.t === 'household_info' && ['spend', 'balance'].includes(r.category))) && circles.members.some((m) => m.uid === r.user_id && m.cid === r.circle_id && m.shareMoney)) /* 040 Joint account */ || r[tables[this.t] ? 'user_id' : (this.t === 'profiles' ? 'id' : 'user_id')] === uid;
         if (this.op === 'select') {
           let rows = store.filter(own).filter((r) => this.filters.every((f) => f(r)));
           if (this.ord) rows = rows.slice().sort((a, b) => (a[this.ord[0]] < b[this.ord[0]] ? -1 : 1) * (this.ord[1] ? 1 : -1));
@@ -78,6 +79,8 @@ window.makeFakeBackend = () => {
               store.push({ ...row }); continue;
             }
             if (!be.eventsBills && 'circle_id' in row && (this.t === 'appointments' || this.t === 'reminders')) return { data: null, error: { message: 'column circle_id does not exist', code: '42703' } };
+            if (!be.jointMoney && 'circle_id' in row && this.t === 'receipts') return { data: null, error: { message: 'column circle_id does not exist', code: '42703' } };
+            if (row.circle_id && (this.t === 'receipts' || (this.t === 'household_info' && ['spend', 'balance'].includes(row.category))) && !(be.jointMoney && circles.members.some((m) => m.uid === uid && m.cid === row.circle_id && m.shareMoney))) return { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } };
             if (!be.incomeShare && this.t === 'household_info' && row.category === 'income' && row.circle_id) return { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } };
             const ex = store.find((r) => r.user_id === uid && r.id === row.id);
             if (ex) { if (row.updated_at < ex.updated_at) continue; Object.assign(ex, row, { synced_at: stamp() }); }
@@ -140,8 +143,9 @@ window.makeFakeBackend = () => {
         if (name === 'nudge_seen') { if (!n || n.to_user !== uid) return { data: { ok: false }, error: null }; n.seen_at = n.seen_at || new Date().toISOString(); return { data: { ok: true }, error: null }; }
       }
       const cid = myCircle();
-      const names = (c) => circles.members.filter((m) => m.cid === c).map((m) => ({ user_id: m.uid, name: (settings.profiles.find((p) => p.id === m.uid) || {}).display_name || 'Your partner', me: m.uid === uid }));
-      if (name === 'circle_status') return { data: cid ? { events_bills: !!be.eventsBills, income_share: !!be.incomeShare, partner_premium: !!be.partnerPremium, circle_id: cid, members: names(cid), invite_expires_at: Object.values(circles.invites).find((i) => i.cid === cid) ? new Date(Date.now() + 36e5).toISOString() : null } : { circle_id: null, members: [], events_bills: !!be.eventsBills, income_share: !!be.incomeShare }, error: null };
+      const names = (c) => circles.members.filter((m) => m.cid === c).map((m) => ({ user_id: m.uid, name: (settings.profiles.find((p) => p.id === m.uid) || {}).display_name || 'Your partner', me: m.uid === uid, share_money: !!m.shareMoney }));
+      if (name === 'circle_set_share_money') { if (!be.jointMoney) return { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }; const m = circles.members.find((x) => x.uid === uid); if (!m) return { data: { ok: false, error: 'no_circle' }, error: null }; m.shareMoney = !!args.p_on; return { data: { ok: true }, error: null }; }
+      if (name === 'circle_status') return { data: cid ? { joint_money: !!be.jointMoney, events_bills: !!be.eventsBills, income_share: !!be.incomeShare, partner_premium: !!be.partnerPremium, circle_id: cid, members: names(cid), invite_expires_at: Object.values(circles.invites).find((i) => i.cid === cid) ? new Date(Date.now() + 36e5).toISOString() : null } : { circle_id: null, members: [], events_bills: !!be.eventsBills, income_share: !!be.incomeShare }, error: null };
       if (name === 'circle_create_invite') {
         let c = cid; if (!c) { c = 'circle-' + (++circles.seq); circles.members.push({ cid: c, uid }); }
         if (circles.members.filter((m) => m.cid === c).length >= 2) return { data: { ok: false, error: 'circle_full' }, error: null };
@@ -157,13 +161,13 @@ window.makeFakeBackend = () => {
         if (!inv) { circles.tries[uid]++; return { data: { ok: false, error: 'invalid_code' }, error: null }; }
         if (circles.members.filter((m) => m.cid === inv.cid).length >= 2) return { data: { ok: false, error: 'circle_full' }, error: null };
         circles.members.push({ cid: inv.cid, uid }); delete circles.invites[key];
-        ['shopping_items', 'household_info'].forEach((t) => tables[t].forEach((r) => { if (!r.deleted_at && (t === 'shopping_items' || ['note', 'date', 'chore'].includes(r.category)) && circles.members.some((m) => m.cid === inv.cid && m.uid === r.user_id)) { r.circle_id = inv.cid; r.synced_at = stamp(); } }));
+        ['shopping_items', 'household_info'].forEach((t) => tables[t].forEach((r) => { if (!r.deleted_at && (t === 'shopping_items' || ['note', 'date', 'chore', 'stock'].includes(r.category)) && circles.members.some((m) => m.cid === inv.cid && m.uid === r.user_id)) { r.circle_id = inv.cid; r.synced_at = stamp(); } }));
         return { data: { ok: true }, error: null };
       }
       if (name === 'circle_leave') {
         if (!cid) return { data: { ok: true }, error: null };
         ['shopping_items', 'household_info'].forEach((t) => {
-          tables[t].filter((r) => r.circle_id === cid && r.user_id !== uid && !r.deleted_at && (t === 'shopping_items' || ['note', 'date', 'chore'].includes(r.category))).forEach((r) => tables[t].push({ ...r, user_id: uid, id: 'copy-' + r.id, circle_id: null, synced_at: stamp() }));
+          tables[t].filter((r) => r.circle_id === cid && r.user_id !== uid && !r.deleted_at && (t === 'shopping_items' || ['note', 'date', 'chore', 'stock'].includes(r.category))).forEach((r) => tables[t].push({ ...r, user_id: uid, id: 'copy-' + r.id, circle_id: null, synced_at: stamp() }));
           tables[t].forEach((r) => { if (r.circle_id === cid) { r.circle_id = null; r.synced_at = stamp(); } });
         });
         ['appointments', 'reminders', 'household_info'].forEach((t) => tables[t].forEach((r) => { if (r.circle_id === cid) { r.circle_id = null; r.synced_at = stamp(); } }));

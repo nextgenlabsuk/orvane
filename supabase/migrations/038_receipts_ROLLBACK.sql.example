@@ -1,0 +1,2 @@
+-- Reverses 038_receipts.sql. Deletes every saved receipt. The app keeps working (receipts wait on the phone again).
+drop table if exists public.receipts;

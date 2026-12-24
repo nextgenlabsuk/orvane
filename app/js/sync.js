@@ -13,9 +13,9 @@ import { SYNC_COLLECTIONS, tableFor, colFor, toRow, fromRow, stampOf, settingsTo
 
 const OVERLAP_MS = 2 * 60 * 1000;
 const PAGE = 500;
-const PULL_TABLES = ['tasks', 'appointments', 'reminders', 'shopping_items', 'shopping_lists', 'routines', 'household_info', 'meals', 'helpers', 'wellbeing_entries', 'memories'];
+const PULL_TABLES = ['tasks', 'appointments', 'reminders', 'shopping_items', 'shopping_lists', 'routines', 'household_info', 'meals', 'helpers', 'wellbeing_entries', 'memories', 'receipts'];
 /** Tables a database may not have yet (added by a later migration). Until it does, their changes wait on this device. */
-const NEWER_TABLES = new Set(['meals', 'helpers']);
+const NEWER_TABLES = new Set(['meals', 'helpers', 'receipts']);
 const isMissingTable = (err) => /PGRST205|42P01|could not find the table|does not exist/i.test(`${err && err.code} ${err && err.message}`);
 const PRIVATE_TEXT_COLS = new Set(['memories']);   // wipe content when deleting
 
@@ -32,7 +32,7 @@ export function createSync({ client, user, DM }) {
   let stopped = false, running = null, rerun = false, pushTimer = null, pollTimer = null, retryTimer = null, retryMs = 0;
   let unsub = null;
   const quarantined = [];
-  const SHARED_COLS = ['shopping', 'household', 'reminders', 'meals', 'helpers'];   // collections whose rows can be shared with my partner
+  const SHARED_COLS = ['shopping', 'household', 'reminders', 'meals', 'helpers', 'receipts'];   // receipts: 0.100.0 Joint account   // collections whose rows can be shared with my partner
   const missing = new Set();            // tables this database doesn't have yet (see NEWER_TABLES)
   /** What I may change on a row my partner owns (never who owns it, which circle it is in, or when it was created). */
   const foreignPatch = (col, it) => {
@@ -42,6 +42,8 @@ export function createSync({ client, user, DM }) {
   };
   let circleId = null;                  // the sharing circle this person is in (null = not sharing)
   let incomeShare = false;              // the database can share single pay items (migration 023)
+  let jointMoney = false;               // 0.100.0: the database has the Joint account switch (migration 040)
+  let shareMoney = false;               // 0.100.0: my Joint account switch is on: my balance, spending and receipts go to my partner
   let eventsBills = false;              // the database can share single events and bills (migration 022)
 
   const cursors = () => { try { return JSON.parse(LS.get(cursorKey) || '{}'); } catch (_) { return {}; } };
@@ -63,10 +65,12 @@ export function createSync({ client, user, DM }) {
     circleId = id;
     eventsBills = !!(data && data.events_bills);
     incomeShare = !!(data && data.income_share);
-    const members = id && Array.isArray(data.members) ? data.members.map((m) => ({ id: m.user_id, name: String(m.name || ''), me: !!m.me })) : [];
+    jointMoney = !!(data && data.joint_money);
+    const members = id && Array.isArray(data.members) ? data.members.map((m) => ({ id: m.user_id, name: String(m.name || ''), me: !!m.me, shareMoney: !!m.share_money })) : [];
+    shareMoney = !!(id && members.some((m) => m.me && m.shareMoney));
     const prev = Account.circle;
-    const next = id ? { id, members, inviteExpiresAt: data.invite_expires_at || '', eventsBills, incomeShare, partnerPremium: !!data.partner_premium } : null;
-    const same = (a, b) => JSON.stringify(a ? { id: a.id, members: a.members, e: !!a.eventsBills, i: !!a.incomeShare, p: !!a.partnerPremium } : null) === JSON.stringify(b ? { id: b.id, members: b.members, e: !!b.eventsBills, i: !!b.incomeShare, p: !!b.partnerPremium } : null);
+    const next = id ? { id, members, inviteExpiresAt: data.invite_expires_at || '', eventsBills, incomeShare, jointMoney, partnerPremium: !!data.partner_premium } : null;
+    const same = (a, b) => JSON.stringify(a ? { id: a.id, members: a.members, e: !!a.eventsBills, i: !!a.incomeShare, p: !!a.partnerPremium, j: !!a.jointMoney } : null) === JSON.stringify(b ? { id: b.id, members: b.members, e: !!b.eventsBills, i: !!b.incomeShare, p: !!b.partnerPremium, j: !!b.jointMoney } : null);
     if (!same(prev, next)) Account.set({ circle: next });      // (only who is in the circle counts as a change, so a redraw can never feed itself)
     // The other person's items are only kept on this device while we are in the same circle.
     for (const col of SHARED_COLS) {
@@ -89,7 +93,8 @@ export function createSync({ client, user, DM }) {
     if (!circleId) return;
     const lookups = [
       ['reminders', ['appointments', 'reminders'], () => true, null],
-      ['household', ['household_info'], (i) => i.kind === 'amount' || i.kind === 'income', ['amount', 'income']],
+      ['household', ['household_info'], (i) => ['amount', 'income', 'spend', 'balance'].includes(i.kind), ['amount', 'income', 'spend', 'balance']],
+      ['receipts', ['receipts'], () => jointMoney, null],   // 0.100.0: a partner who switches Joint account off
     ];
     for (const [col, tables, pick, category] of lookups) {
       const mine = (Store.state[col] || []).filter((i) => isForeign(i, user.id) && i.circleId === circleId && pick(i));
@@ -306,7 +311,7 @@ export function createSync({ client, user, DM }) {
       }
       for (const part of chunk(items, 100)) {
         if (missing.has(tbl)) break;
-        const rows = part.map((it) => toRow(col, it, user.id, { circleId, eventsBills, incomeShare }));
+        const rows = part.map((it) => toRow(col, it, user.id, { circleId, eventsBills, incomeShare, jointMoney, shareMoney }));
         let res;
         try {
           res = col === 'notifications'
@@ -436,6 +441,14 @@ export function createSync({ client, user, DM }) {
       window.removeEventListener('online', onOnline);
     },
     refreshCircle,
+    /** 0.100.0 Joint account switched: send my own balance, spending and receipts again so they gain (or lose) the circle id. */
+    resendMoney() {
+      const kinds = ['spend', 'balance'];
+      for (const [col, pick] of [['household', (i) => kinds.includes(i.kind)], ['receipts', () => true]]) {
+        const dirty = Store.state.sync.dirty[col]; if (!dirty) continue;
+        (Store.state[col] || []).filter((i) => !isForeign(i, user.id) && pick(i)).forEach((i) => { if (!dirty.includes(i.id)) dirty.push(i.id); });
+      }
+    },
     forgetCursor() { LS.del(cursorKey); },
   };
 }

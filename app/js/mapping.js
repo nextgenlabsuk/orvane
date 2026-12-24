@@ -16,12 +16,13 @@ import { normalise as wbNormalise } from './wellbeing-logic.js';
 import { normaliseList as listNormalise } from './shoplists-logic.js';
 import { normalise as routineNormalise } from './routines-logic.js';
 import { normalise as mealNormalise } from './meals-logic.js';
+import { normaliseReceipt as receiptNormalise } from './receipt-logic.js';
 import { normalise as helperNormalise } from './helpers-logic.js';
 const iso = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toISOString(); };
 
 /** Household kinds that are shared with a partner automatically. Pay (income) and bill amounts are shared one item at a time, never automatically; budgets and spending are never shared. */
-export const SHARED_KINDS = ['note', 'date', 'chore'];
-export const SYNC_COLLECTIONS = ['tasks', 'reminders', 'shopping', 'shoplists', 'routines', 'household', 'meals', 'helpers', 'wellbeing', 'memories', 'notifications'];
+export const SHARED_KINDS = ['note', 'date', 'chore', 'stock'];   // 0.99.4: Kitchen stock is shared like chores (needs migration 039)
+export const SYNC_COLLECTIONS = ['tasks', 'reminders', 'shopping', 'shoplists', 'routines', 'household', 'meals', 'helpers', 'wellbeing', 'memories', 'notifications', 'receipts'];
 
 export function tableFor(col, item) {
   switch (col) {
@@ -36,12 +37,13 @@ export function tableFor(col, item) {
     case 'wellbeing': return 'wellbeing_entries';
     case 'memories': return 'memories';
     case 'notifications': return 'notifications';
+    case 'receipts': return 'receipts';
     default: throw new Error(`Unknown collection ${col}`);
   }
 }
 
 export function colFor(tbl) {
-  const c = { tasks: 'tasks', appointments: 'reminders', reminders: 'reminders', shopping_items: 'shopping', shopping_lists: 'shoplists', routines: 'routines', household_info: 'household', meals: 'meals', helpers: 'helpers', wellbeing_entries: 'wellbeing', memories: 'memories', notifications: 'notifications' }[tbl];
+  const c = { tasks: 'tasks', appointments: 'reminders', reminders: 'reminders', shopping_items: 'shopping', shopping_lists: 'shoplists', routines: 'routines', household_info: 'household', meals: 'meals', helpers: 'helpers', receipts: 'receipts', wellbeing_entries: 'wellbeing', memories: 'memories', notifications: 'notifications' }[tbl];
   if (!c) throw new Error(`Unknown table ${tbl}`);
   return c;
 }
@@ -49,6 +51,10 @@ export function colFor(tbl) {
 /** Events and bills are shared one at a time. Only said to the database once it supports it (ctx.eventsBills), and an item that
  *  says it is shared is never silently un-shared just because this device has not heard about the circle yet. */
 const shareOne = (item, supported, ctx) => !supported ? {} : item.circleId ? (item.circleId === ctx.circleId ? { circle_id: ctx.circleId } : {}) : { circle_id: null };
+/** 0.100.0 Joint account: my bank balance, spending and receipts carry the circle id while MY switch is on, and lose it when it
+ *  goes off. Only once the database has the switch (migration 040); before that nothing is said (the column may not exist). */
+export const MONEY_KINDS = ['spend', 'balance'];
+const jointMoney = (ctx) => !ctx.jointMoney ? {} : { circle_id: ctx.shareMoney && ctx.circleId ? ctx.circleId : null };
 const shareCol = (item, ctx) => !ctx.eventsBills ? {} : item.circleId ? (item.circleId === ctx.circleId ? { circle_id: ctx.circleId } : {}) : { circle_id: null };
 
 export function toRow(col, item, userId, ctx = {}) {
@@ -73,7 +79,7 @@ export function toRow(col, item, userId, ctx = {}) {
     case 'routines':
       return { ...base, name: item.name, repeat: item.repeat, days: item.days, remind_time: item.time || null, steps: item.steps, log: item.log || {}, paused: !!item.paused, ...stamps };
     case 'household':
-      return { ...base, label: item.title, category: item.kind, value: encode(item), ...(ctx.circleId && SHARED_KINDS.includes(item.kind) ? { circle_id: ctx.circleId } : {}), ...(item.kind === 'income' ? shareOne(item, ctx.incomeShare, ctx) : {}), ...stamps };
+      return { ...base, label: item.title, category: item.kind, value: encode(item), ...(ctx.circleId && SHARED_KINDS.includes(item.kind) ? { circle_id: ctx.circleId } : {}), ...(item.kind === 'income' ? shareOne(item, ctx.incomeShare, ctx) : {}), ...(MONEY_KINDS.includes(item.kind) ? jointMoney(ctx) : {}), ...stamps };
     case 'meals':   // shared with my partner like the shopping list
       return { ...base, kind: item.kind, title: item.title, note: item.note || '', day: item.kind === 'plan' ? item.date : null, slot: item.kind === 'plan' ? item.slot : null,
         ingredients: item.kind === 'recipe' ? (item.ingredients || []) : [], recipe_id: isUuid(item.recipeId) ? item.recipeId : null, ...(ctx.circleId ? { circle_id: ctx.circleId } : {}), ...stamps };
@@ -83,6 +89,9 @@ export function toRow(col, item, userId, ctx = {}) {
         goal: item.kind === 'child' ? item.goal : null, prize: item.kind === 'child' ? (item.prize || '') : '', money_pence: item.kind === 'child' ? item.moneyPence : null,
         star_pence: item.kind === 'child' ? item.starPence : null, jobs: item.kind === 'child' ? (item.jobs || []) : [], pence: item.kind === 'payout' ? item.pence : null,
         ...(ctx.circleId ? { circle_id: ctx.circleId } : {}), ...stamps };
+    case 'receipts':   // 0.99.3 private to the person who scanned it; 0.100.0 shared while their Joint account switch is on
+      return { ...base, store: item.store || '', day: item.date, total_pence: Number.isInteger(item.totalPence) ? item.totalPence : null,
+        items: (item.items || []).map((i) => ({ n: i.name, q: i.quantity, p: Number.isInteger(i.pence) ? i.pence : null })), spend_id: isUuid(item.spendId) ? item.spendId : null, ...jointMoney(ctx), ...stamps };
     case 'wellbeing':
       return { ...base, day: item.day, kind: item.kind, ref: item.ref || '', value: item.value | 0, text: item.text || '', ...stamps };
     case 'memories':
@@ -134,6 +143,12 @@ export function fromRow(tbl, row) {
       const rec = helperNormalise({ kind: row.kind, name: row.name, emoji: row.emoji, colour: row.colour, childId: row.child_id || '', date: typeof row.day === 'string' ? row.day.slice(0, 10) : '',
         source: row.source, goal: row.goal, prize: row.prize, moneyPence: row.money_pence, starPence: row.star_pence, jobs: row.jobs, pence: row.pence })
         || { kind: 'star', childId: String(row.child_id || '-'), date: '1970-01-01', name: '', source: '', invalid: true };
+      return { ...common, ...rec, ...(row.circle_id ? { circleId: row.circle_id, ownerId: row.user_id } : {}) };
+    }
+    case 'receipts': {
+      const rec = receiptNormalise({ store: row.store, date: typeof row.day === 'string' ? row.day.slice(0, 10) : '', totalPence: row.total_pence,
+        items: (Array.isArray(row.items) ? row.items : []).map((i) => ({ name: i && i.n, quantity: i && i.q, pence: i && i.p })), spendId: row.spend_id || '' })
+        || { store: '', date: '1970-01-01', totalPence: null, items: [], spendId: '', invalid: true };
       return { ...common, ...rec, ...(row.circle_id ? { circleId: row.circle_id, ownerId: row.user_id } : {}) };
     }
     case 'wellbeing_entries': {

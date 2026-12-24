@@ -28,7 +28,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   await page.evaluate(() => localStorage.setItem('hivora:preview', 'ledger'));
   await signIn(false, 'user-1'); await page.waitForTimeout(500);
   let s = await state();
-  ok('normal user: a stale preview flag is switched off when Settings checks', !s.attr && !s.link && !s.saved, JSON.stringify(s));
+  ok('normal user: a stale Ledger flag is cleared when Settings checks (0.99.6: back to the default look)', !s.attr && !s.link && !s.saved, JSON.stringify(s));
   await page.evaluate(() => { location.hash = '#/more/admin'; }); await page.waitForTimeout(300);
   ok('normal user: no Preview looks switch anywhere', !(await page.$('[data-action="admin-preview"]')));
 
@@ -106,7 +106,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   await page.evaluate(() => { location.hash = '#/more/admin'; }); await page.waitForTimeout(500);
   await page.click(sw); await page.waitForTimeout(300);
   s = await state();
-  ok('admin: switching off removes the look, its styles and the saved choice', !s.attr && !s.link && !s.saved, JSON.stringify(s));
+  ok('admin: switching off removes the look and its styles (0.99.6 spec change: saved as "off" = classic look)', !s.attr && !s.link && (!s.saved || s.saved === 'off'), JSON.stringify(s));
   ok('off: normal page background again', (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) !== 'rgb(246, 243, 236)');
   await openCats();
   ok('off: full doughnut again', await page.evaluate(() => { const d = document.querySelector('.mn-donut'); return !!d && !d.classList.contains('mn-donut--half'); }));
@@ -116,7 +116,7 @@ const results = []; const ok = (n, c, d = '') => { results.push(!!c); console.lo
   await page.evaluate(async () => { const { setPreview } = await import('./js/preview.js'); setPreview('ledger'); DAYMATE.Account.user = null; DAYMATE.Account.authResolved = true; location.hash = '#/home'; await new Promise((r) => setTimeout(r, 50)); location.hash = '#/more'; });
   await page.waitForTimeout(400);
   s = await state();
-  ok('signed out: the preview switches itself off', !s.attr && !s.saved, JSON.stringify(s));
+  ok('signed out: the Ledger test look switches itself off', !s.attr && !s.saved, JSON.stringify(s));
 
   ok('no page errors', errors.length === 0, errors.join(' | '));
   const passed = results.filter(Boolean).length; console.log(`\npreview_look_ui: ${passed} passed, ${results.length - passed} failed`);

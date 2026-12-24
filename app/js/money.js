@@ -558,6 +558,10 @@ export function initMoney(DM) {
   function openBalance() {
     const items = Store.state.household, t = todayStr(), amounts = inheritAmounts(Store.state.reminders, amountMap(items));
     const cur = bankBalance(items), list = balanceChecklist(items, Store.state.reminders, amounts, t, pay());
+    { // 0.100.0 Joint account: say who sees this balance
+      const c = Account.circle, jm = $('#mnBalJoint'), me = c && c.jointMoney && c.members.find((m) => m.me), other = c && c.members.find((m) => !m.me);
+      if (jm) { jm.hidden = !(me && other); if (me && other) jm.textContent = me.shareMoney ? `Joint account: ${other.name || 'your partner'} sees this balance too.` : `Share a bank account with ${other.name || 'your partner'}? Turn on Joint account in Settings › Sharing so you both see the same figure.`; }
+    }
     bl.amount.value = cur && cur.day === t ? penceToInput(Math.abs(cur.pence)) : ''; bl.over.checked = !!(cur && cur.day === t && cur.pence < 0); bl.err.textContent = '';
     const row = (kind, x) => `<label class="mn-bal__item"><input type="checkbox" data-bal="${kind}" data-id="${esc(x.id)}" data-date="${esc(x.date)}"><span><b>${esc(x.title)}</b> ${x.pence != null ? esc(formatPence(kind === 'pay' ? x.planned : x.pence)) : 'no amount'} · ${x.date === t ? 'today' : esc(shortD(x.date))}${kind === 'bill' && x.dd ? ' · direct debit' : ''}</span><small>${kind === 'pay' ? 'Arrived' : 'Gone out'}</small></label>`;
     bl.check.innerHTML = list.bills.length || list.pay.length
